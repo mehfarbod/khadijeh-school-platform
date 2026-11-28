@@ -99,14 +99,31 @@ JOIN "ClassSubject" class_subject ON class_subject."subjectId" = subject."id"
 WHERE class_subject."classId" = assignment."classId"
   AND subject."normalizedName" = btrim(assignment."subject");
 
+-- Keep duplicate legacy grades unlinked rather than deleting or merging them.
+-- This prevents the new unique index from failing and preserves every historical score.
+WITH grade_links AS (
+    SELECT
+        grade."id" AS "gradeId",
+        class_subject."id" AS "classSubjectId",
+        COUNT(*) OVER (
+            PARTITION BY grade."studentId", class_subject."id", grade."term"
+        ) AS "matchingGradeCount"
+    FROM "StudentGrade" grade
+    JOIN "StudentEnrollment" enrollment
+      ON enrollment."studentId" = grade."studentId"
+     AND enrollment."academicYearId" = grade."academicYearId"
+    JOIN "Subject" subject
+      ON subject."normalizedName" = btrim(grade."subject")
+    JOIN "ClassSubject" class_subject
+      ON class_subject."classId" = enrollment."classId"
+     AND class_subject."subjectId" = subject."id"
+    WHERE enrollment."classId" IS NOT NULL
+)
 UPDATE "StudentGrade" grade
-SET "classSubjectId" = class_subject."id"
-FROM "StudentEnrollment" enrollment, "Subject" subject, "ClassSubject" class_subject
-WHERE enrollment."studentId" = grade."studentId"
-  AND enrollment."academicYearId" = grade."academicYearId"
-  AND enrollment."classId" = class_subject."classId"
-  AND subject."id" = class_subject."subjectId"
-  AND subject."normalizedName" = btrim(grade."subject");
+SET "classSubjectId" = grade_links."classSubjectId"
+FROM grade_links
+WHERE grade."id" = grade_links."gradeId"
+  AND grade_links."matchingGradeCount" = 1;
 
 UPDATE "StudentAssessment" assessment
 SET "classSubjectId" = class_subject."id"

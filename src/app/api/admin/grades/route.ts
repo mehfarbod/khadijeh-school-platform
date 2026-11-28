@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/auth/authorization";
+import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import { assertTeacherCanAccessStudent, getTeacherClassIds, getTeacherSubjectScopes } from "@/lib/auth/teacher-access";
 
 const gradeSchema = z.object({
@@ -26,6 +26,7 @@ type GradeRead = {
 export async function GET(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.view");
     const { searchParams } = new URL(request.url);
     const academicYearId = searchParams.get("academicYearId") || undefined;
     const grade = searchParams.get("grade") || undefined;
@@ -119,6 +120,7 @@ export async function GET(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.manage");
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return NextResponse.json({ error: "شناسه نمره الزامی است." }, { status: 400 });
 
@@ -143,6 +145,7 @@ export async function DELETE(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.manage");
     const parsed = gradeSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "اطلاعات نمره معتبر نیست." }, { status: 400 });
 

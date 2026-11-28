@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
-    "test": "node tests/run-tsx.cjs --test tests/auth-security.test.ts",
+    "test": "node tests/run-tsx.cjs --test tests/auth-security.test.ts tests/academic-setup-grades.test.ts tests/media-architecture.test.ts tests/real-school-data-setup.test.ts tests/scientific-groups-phase4.test.ts tests/student-panel-records.test.ts tests/student-portal-corrections.test.ts tests/security-regressions.test.ts",
     "bootstrap:super-admin": "node tests/run-tsx.cjs src/scripts/create-admin.ts",
     "seed:permissions": "node tests/run-tsx.cjs src/scripts/seed-permissions.ts"
   },

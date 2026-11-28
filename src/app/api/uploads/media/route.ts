@@ -1,16 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth/authorization";
-import { mediaErrorResponse, requestExceedsImageLimit, storeImage } from "@/lib/media/image-storage";
+import { mediaErrorResponse, readFormDataWithinLimit, storeImage } from "@/lib/media/image-storage";
 
 export const runtime = "nodejs";
 
 export async function POST(request:NextRequest){
   try{
-    if (requestExceedsImageLimit(request)) {
-      return NextResponse.json({error:"حجم درخواست بیش از حد مجاز است."},{status:413});
-    }
     await requirePermission("gallery.manage");
-    const formData=await request.formData();
+    const formData = await readFormDataWithinLimit(request);
     const file=formData.get("file");
     if(!(file instanceof File)) return NextResponse.json({error:"فایل تصویر ارسال نشده است."},{status:400});
     const stored=await storeImage(file,"gallery");
