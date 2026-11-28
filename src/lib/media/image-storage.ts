@@ -80,7 +80,7 @@ export function resolveUploadRoot({
 export function requestExceedsImageLimit(request: Request) {
   const raw = request.headers.get("content-length");
   if (raw === null) return false;
-  if (!/^\\d+$/.test(raw.trim())) return true;
+  if (!/^\d+$/.test(raw.trim())) return true;
   const contentLength = Number(raw);
   return !Number.isSafeInteger(contentLength) || contentLength > MAX_IMAGE_REQUEST_SIZE;
 }

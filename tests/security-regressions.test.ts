@@ -10,8 +10,8 @@ test("grade and assessment APIs enforce effective view and manage permissions", 
     "src/app/api/admin/assessments/route.ts",
   ]) {
     const source = read(path);
-    assert.match(source, /requirePermission\("grades\\.view"\)/);
-    assert.match(source, /requirePermission\("grades\\.manage"\)/);
+    assert.match(source, /requirePermission\("grades\.view"\)/);
+    assert.match(source, /requirePermission\("grades\.manage"\)/);
   }
 });
 
