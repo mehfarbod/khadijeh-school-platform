@@ -40,6 +40,9 @@ interface TopStudent {
 }
 
 interface Form {
+  studentId: string;
+  academicYearId: string;
+  classId: string;
   firstName: string;
   lastName: string;
   grade: string;
@@ -52,8 +55,14 @@ interface Form {
 }
 
 interface TopStudentOptions {
-  academicYear: { id: string; title: string } | null;
-  classes: { id: string; grade: string; name: string }[];
+  academicYears: { id: string; title: string; isCurrent: boolean }[];
+  classes: { id: string; academicYearId: string; grade: string; name: string }[];
+  students: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    enrollments: { academicYearId: string; grade: string; classId: string | null }[];
+  }[];
 }
 
 const gradeOptions = ["10", "11", "12"].map((value) => ({
@@ -62,6 +71,9 @@ const gradeOptions = ["10", "11", "12"].map((value) => ({
 }));
 
 const emptyForm: Form = {
+  studentId: "",
+  academicYearId: "",
+  classId: "",
   firstName: "",
   lastName: "",
   grade: "",
@@ -79,11 +91,20 @@ export default function AdminTopStudents() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<Form>({ ...emptyForm });
-  const [options, setOptions] = useState<TopStudentOptions>({ academicYear: null, classes: [] });
+  const [options, setOptions] = useState<TopStudentOptions>({ academicYears: [], classes: [], students: [] });
 
   const availableClasses = useMemo(
-    () => options.classes.filter((schoolClass) => schoolClass.grade === form.grade),
-    [form.grade, options.classes]
+    () => options.classes.filter((schoolClass) => schoolClass.academicYearId === form.academicYearId && schoolClass.grade === form.grade),
+    [form.academicYearId, form.grade, options.classes]
+  );
+
+  const availableStudents = useMemo(
+    () => options.students.filter((student) => student.enrollments.some((enrollment) =>
+      enrollment.academicYearId === form.academicYearId &&
+      enrollment.grade === form.grade &&
+      enrollment.classId === form.classId
+    )),
+    [form.academicYearId, form.classId, form.grade, options.students]
   );
 
   const loadStudents = async () => {
@@ -113,22 +134,24 @@ export default function AdminTopStudents() {
   }, []);
 
   const handleSubmit = async () => {
-    if (!form.firstName.trim() || !form.lastName.trim()) { toast.error("نام و نام خانوادگی الزامی است."); return; }
     if (!form.achievement.trim()) { toast.error("عنوان افتخار الزامی است."); return; }
-    if (!form.academicYear.trim()) { toast.error("سال تحصیلی الزامی است."); return; }
-    if (!form.grade) { toast.error("پایه تحصیلی الزامی است."); return; }
-    if (!editId && !form.className.trim()) { toast.error("کلاس برای رتبه جدید الزامی است."); return; }
+    const editingRecord = students?.find((student) => student.id === editId);
+    const legacyIncomplete = Boolean(editId && (!editingRecord?.className || !editingRecord?.rank));
+    if (!legacyIncomplete && (!form.academicYearId || !form.grade || !form.classId || !form.studentId)) {
+      toast.error("سال تحصیلی، پایه، کلاس و دانش‌آموز را کامل انتخاب کنید."); return;
+    }
     try {
       const payload = {
-        firstName: form.firstName,
-        lastName: form.lastName,
-        grade: form.grade,
         achievement: form.achievement,
-        academicYear: form.academicYear,
         category: form.category || null,
-        className: form.className.trim() || null,
-        rank: form.className.trim() ? Number(form.rank) : null,
         isActive: form.isActive,
+        ...(!legacyIncomplete || form.studentId ? {
+          studentId: form.studentId,
+          academicYearId: form.academicYearId,
+          classId: form.classId,
+          grade: form.grade,
+          rank: Number(form.rank),
+        } : {}),
       };
 
       const response = await fetch(
@@ -196,14 +219,32 @@ export default function AdminTopStudents() {
 
   const openCreate = () => {
     setEditId(null);
-    setForm({ ...emptyForm, academicYear: options.academicYear?.title ?? "" });
+    const currentYear = options.academicYears.find((year) => year.isCurrent) ?? options.academicYears[0];
+    setForm({ ...emptyForm, academicYearId: currentYear?.id ?? "", academicYear: currentYear?.title ?? "" });
     setDialogOpen(true);
   };
 
   const openEdit = (student: TopStudent) => {
     setEditId(student.id);
 
+    const academicYear = options.academicYears.find((year) => year.title === student.academicYear);
+    const schoolClass = options.classes.find((item) =>
+      item.academicYearId === academicYear?.id && item.grade === student.grade && item.name === student.className
+    );
+    const selectedStudent = options.students.find((item) =>
+      item.firstName === student.firstName &&
+      item.lastName === student.lastName &&
+      item.enrollments.some((enrollment) =>
+        enrollment.academicYearId === academicYear?.id &&
+        enrollment.grade === student.grade &&
+        enrollment.classId === schoolClass?.id
+      )
+    );
+
     setForm({
+      studentId: selectedStudent?.id ?? "",
+      academicYearId: academicYear?.id ?? "",
+      classId: schoolClass?.id ?? "",
       firstName: student.firstName,
       lastName: student.lastName,
       grade: student.grade,
@@ -351,39 +392,24 @@ export default function AdminTopStudents() {
           </DialogHeader>
 
           <div className="grid grid-cols-2 gap-4 py-2">
-            <div>
-              <Label className="text-xs">نام</Label>
-              <Input
-                value={form.firstName}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    firstName: event.target.value,
-                  })
-                }
-                className="mt-1"
-              />
-            </div>
-
-            <div>
-              <Label className="text-xs">
-                نام خانوادگی
-              </Label>
-              <Input
-                value={form.lastName}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    lastName: event.target.value,
-                  })
-                }
-                className="mt-1"
-              />
+            <div className="col-span-2">
+              <Label className="text-xs">سال تحصیلی</Label>
+              <select
+                value={form.academicYearId}
+                onChange={(event) => {
+                  const year = options.academicYears.find((item) => item.id === event.target.value);
+                  setForm({ ...form, academicYearId: event.target.value, academicYear: year?.title ?? "", grade: "", classId: "", className: "", studentId: "", firstName: "", lastName: "" });
+                }}
+                className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="">{form.academicYear ? `${form.academicYear} (ثبت قبلی)` : "انتخاب سال تحصیلی"}</option>
+                {options.academicYears.map((year) => <option key={year.id} value={year.id}>{year.title}{year.isCurrent ? " — جاری" : ""}</option>)}
+              </select>
             </div>
 
             <div>
               <Label className="text-xs">پایه</Label>
-              <select value={form.grade} onChange={(event) => setForm({ ...form, grade: event.target.value, className: "" })} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+              <select value={form.grade} disabled={!form.academicYearId} onChange={(event) => setForm({ ...form, grade: event.target.value, classId: "", className: "", studentId: "", firstName: "", lastName: "" })} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60">
                 <option value="">انتخاب پایه</option>
                 {gradeOptions.map((grade) => <option key={grade.value} value={grade.value}>{grade.label}</option>)}
                 {form.grade && !gradeOptions.some((grade) => grade.value === form.grade) && <option value={form.grade}>{form.grade}</option>}
@@ -392,11 +418,36 @@ export default function AdminTopStudents() {
 
             <div>
               <Label className="text-xs">کلاس</Label>
-              <select value={form.className} disabled={!form.grade} onChange={(event) => setForm({ ...form, className: event.target.value })} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60">
-                <option value="">{form.grade ? "انتخاب کلاس" : "ابتدا پایه را انتخاب کنید"}</option>
-                {availableClasses.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.name}>{schoolClass.name}</option>)}
-                {form.className && !availableClasses.some((schoolClass) => schoolClass.name === form.className) && <option value={form.className}>{form.className} (ثبت قبلی)</option>}
+              <select value={form.classId} disabled={!form.grade} onChange={(event) => { const schoolClass = availableClasses.find((item) => item.id === event.target.value); setForm({ ...form, classId: event.target.value, className: schoolClass?.name ?? "", studentId: "", firstName: "", lastName: "" }); }} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60">
+                <option value="">{form.className ? `${form.className} (ثبت قبلی)` : form.grade ? "انتخاب کلاس" : "ابتدا پایه را انتخاب کنید"}</option>
+                {availableClasses.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>)}
               </select>
+            </div>
+
+            <div className="col-span-2">
+              <Label className="text-xs">دانش‌آموز</Label>
+              <select
+                value={form.studentId}
+                disabled={!form.classId}
+                onChange={(event) => {
+                  const student = availableStudents.find((item) => item.id === event.target.value);
+                  setForm({ ...form, studentId: event.target.value, firstName: student?.firstName ?? "", lastName: student?.lastName ?? "" });
+                }}
+                className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">{form.firstName || form.lastName ? `${form.firstName} ${form.lastName} (ثبت قبلی)` : form.classId ? "انتخاب دانش‌آموز" : "ابتدا کلاس را انتخاب کنید"}</option>
+                {availableStudents.map((student) => <option key={student.id} value={student.id}>{student.firstName} {student.lastName}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <Label className="text-xs">نام</Label>
+              <Input value={form.firstName} readOnly className="mt-1 bg-muted/30" />
+            </div>
+
+            <div>
+              <Label className="text-xs">نام خانوادگی</Label>
+              <Input value={form.lastName} readOnly className="mt-1 bg-muted/30" />
             </div>
 
             <div>
@@ -440,21 +491,6 @@ export default function AdminTopStudents() {
 
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.isActive} onChange={(event)=>setForm({...form,isActive:event.target.checked})} />انتشار در سایت</label>
 
-            <div className="col-span-2">
-              <Label className="text-xs">
-                سال تحصیلی
-              </Label>
-              <Input
-                value={form.academicYear}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    academicYear: event.target.value,
-                  })
-                }
-                className="mt-1"
-              />
-            </div>
           </div>
 
           <DialogFooter>
@@ -467,7 +503,7 @@ export default function AdminTopStudents() {
 
             <Button
               onClick={handleSubmit}
-              disabled={!form.firstName}
+              disabled={!editId && !form.studentId}
             >
               {editId ? "ذخیره" : "افزودن"}
             </Button>

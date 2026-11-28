@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
+import { normalizeImageReference } from "@/lib/media/image-reference";
+import { promotePendingImage, rollbackPromotedImage } from "@/lib/media/image-storage";
 
 const createNewsSchema = z.object({
   title: z
@@ -89,7 +91,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(news);
   } catch (error) {
-    console.error("GET /api/news error:", error);
+    console.error("GET /api/news failed");
 
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
@@ -107,6 +109,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  let promotedImage: string | null = null;
   try {
     await requirePermission("news.create");
 
@@ -125,6 +128,18 @@ export async function POST(request: NextRequest) {
     }
 
     const data = result.data;
+    const coverImage = data.coverImage
+      ? normalizeImageReference(data.coverImage, "news")
+      : null;
+    if (data.coverImage && !coverImage) {
+      return NextResponse.json(
+        { error: "آدرس تصویر باید یک URL معتبر HTTP/HTTPS یا تصویر بارگذاری‌شده خبر باشد." },
+        { status: 400 },
+      );
+    }
+    if (coverImage && await promotePendingImage(coverImage, "news")) {
+      promotedImage = coverImage;
+    }
 
     const news = await prisma.news.create({
       data: {
@@ -132,7 +147,7 @@ export async function POST(request: NextRequest) {
         slug: data.slug,
         excerpt: data.excerpt,
         content: data.content,
-        coverImage: data.coverImage || null,
+        coverImage,
         author: data.author || null,
         category: data.category,
         tags: data.tags ?? [],
@@ -143,7 +158,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(news, { status: 201 });
   } catch (error) {
-    console.error("POST /api/news error:", error);
+    if (promotedImage) await rollbackPromotedImage(promotedImage, "news");
+    console.error("POST /api/news failed");
 
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       return NextResponse.json(

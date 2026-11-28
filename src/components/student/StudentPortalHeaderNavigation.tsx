@@ -18,7 +18,7 @@ const navigationItems = [
   { href: "/portal/courses", label: "دوره‌های من", icon: BookOpen },
   {
     href: "/portal/review-items",
-    label: "موارد نیازمند بررسی",
+    label: "کارنمای تربیتی",
     icon: ClipboardList,
   },
   { href: "/portal/profile", label: "پروفایل", icon: UserRound },

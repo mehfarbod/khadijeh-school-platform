@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
+import { normalizeImageReference } from "@/lib/media/image-reference";
+import { promotePendingImage, rollbackPromotedImage } from "@/lib/media/image-storage";
 
 const entrySchema = z.object({
   subject: z.string().trim().min(1).max(100),
@@ -57,19 +59,24 @@ export async function PATCH(request: NextRequest) {
 }
 
 async function save(request: NextRequest) {
+  let promotedImage: string | null = null;
   try {
     await requirePermission("programs.manage");
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "اطلاعات برنامه امتحانات معتبر نیست.", details: parsed.error.flatten().fieldErrors }, { status: 400 });
+    const rawImageUrl = parsed.data.imageUrl?.trim();
+    const imageUrl = rawImageUrl ? normalizeImageReference(rawImageUrl, "programs") : null;
+    if (rawImageUrl && !imageUrl) return NextResponse.json({ error: "آدرس تصویر برنامه معتبر نیست." }, { status: 400 });
 
     const program = await prisma.educationalProgram.findUnique({ where: { type: "exams" } });
     if (!program) return NextResponse.json({ error: "تعریف برنامه امتحانات پیدا نشد." }, { status: 404 });
+    if (imageUrl && await promotePendingImage(imageUrl, "programs")) promotedImage = imageUrl;
 
     const schedule = await prisma.$transaction(async (tx) => {
       const saved = await tx.examSchedule.upsert({
         where: { programId: program.id },
-        create: { programId: program.id, imageUrl: parsed.data.imageUrl || null, isActive: parsed.data.isActive },
-        update: { imageUrl: parsed.data.imageUrl || null, isActive: parsed.data.isActive },
+        create: { programId: program.id, imageUrl, isActive: parsed.data.isActive },
+        update: { imageUrl, isActive: parsed.data.isActive },
       });
 
       await tx.examScheduleEntry.deleteMany({ where: { scheduleId: saved.id } });
@@ -84,6 +91,7 @@ async function save(request: NextRequest) {
 
     return NextResponse.json(schedule);
   } catch (error) {
+    if (promotedImage) await rollbackPromotedImage(promotedImage, "programs");
     console.error("SAVE /api/programs/exams error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
     if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز مدیریت برنامه‌های آموزشی را ندارید." }, { status: 403 });

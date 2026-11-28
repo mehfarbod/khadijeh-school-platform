@@ -18,6 +18,43 @@ export async function getTeacherClassIds(
   return assignments.map((assignment) => assignment.classId);
 }
 
+export async function getTeacherSubjectScopes(
+  teacherId: string,
+  academicYearId?: string,
+) {
+  const assignments = await prisma.teacherClassAssignment.findMany({
+    where: {
+      teacherId,
+      class: {
+        isActive: true,
+        ...(academicYearId ? { academicYearId } : {}),
+      },
+    },
+    select: {
+      classId: true,
+      subject: true,
+      class: { select: { academicYearId: true } },
+      classSubject: {
+        select: { subject: { select: { name: true } } },
+      },
+    },
+  });
+
+  return assignments.flatMap((assignment) => {
+    const subject =
+      assignment.classSubject?.subject.name.trim()
+      || assignment.subject?.trim();
+
+    return subject
+      ? [{
+          classId: assignment.classId,
+          academicYearId: assignment.class.academicYearId,
+          subject,
+        }]
+      : [];
+  });
+}
+
 export async function canTeacherAccessStudent(options: {
   teacherId: string;
   studentId: string;
@@ -58,7 +95,14 @@ export async function canTeacherAccessClass(options: {
       classId: options.classId,
       ...(subject
         ? {
-            OR: [{ subject }, { subject: null }],
+            OR: [
+              { subject },
+              {
+                classSubject: {
+                  is: { subject: { name: subject } },
+                },
+              },
+            ],
           }
         : {}),
       class: {

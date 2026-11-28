@@ -29,7 +29,7 @@ type StudentWithEnrollment = Student & {
 type ReviewItem = {
   id: string;
   studentId: string;
-  type: "ABSENCE" | "DISCIPLINE" | "GENERAL";
+  type: "ATTENDANCE" | "ABSENCE" | "LATE" | "DISCIPLINE" | "GENERAL";
   title: string;
   description: string | null;
   occurredAt: string | null;
@@ -66,7 +66,9 @@ const emptyForm: Form = {
 };
 
 const typeLabels = {
+  ATTENDANCE: "حضور",
   ABSENCE: "غیبت",
+  LATE: "تأخیر",
   DISCIPLINE: "انضباطی",
   GENERAL: "سایر موارد",
 };
@@ -291,9 +293,9 @@ export default function AdminStudentReviewItems() {
     <AdminLayout>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[#1A2332]">موارد نیازمند بررسی</h1>
+          <h1 className="text-xl font-bold text-[#1A2332]">سوابق آموزشی و رفتاری</h1>
           <p className="mt-1 text-sm text-[#667085]">
-            ثبت غیبت، موارد انضباطی و سایر مواردی که باید در پرتال دانش‌آموز نمایش داده شوند.
+            ثبت حضور، غیبت، تأخیر و سوابق انضباطی قابل نمایش در پرتال دانش‌آموز.
           </p>
         </div>
         <Button onClick={openCreate} size="sm" className="gap-2 bg-[#194342] hover:bg-[#143736]">
@@ -320,7 +322,9 @@ export default function AdminStudentReviewItems() {
           aria-label="فیلتر نوع مورد"
         >
           <option value="ALL">همه انواع</option>
+          <option value="ATTENDANCE">حضور</option>
           <option value="ABSENCE">غیبت</option>
+          <option value="LATE">تأخیر</option>
           <option value="DISCIPLINE">انضباطی</option>
           <option value="GENERAL">سایر موارد</option>
         </select>
@@ -399,7 +403,7 @@ export default function AdminStudentReviewItems() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl" dir="rtl">
           <DialogHeader>
-            <DialogTitle>{editId ? "ویرایش مورد" : "ثبت مورد نیازمند بررسی"}</DialogTitle>
+            <DialogTitle>{editId ? "ویرایش سابقه" : "ثبت سابقه آموزشی یا رفتاری"}</DialogTitle>
           </DialogHeader>
 
           <div className="grid gap-4 py-2 sm:grid-cols-2">
@@ -496,7 +500,9 @@ export default function AdminStudentReviewItems() {
                 onChange={(event) => setForm({ ...form, type: event.target.value as Form["type"] })}
                 className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
+                <option value="ATTENDANCE">حضور</option>
                 <option value="ABSENCE">غیبت</option>
+                <option value="LATE">تأخیر</option>
                 <option value="DISCIPLINE">انضباطی</option>
                 <option value="GENERAL">سایر موارد</option>
               </select>
@@ -504,7 +510,7 @@ export default function AdminStudentReviewItems() {
 
             <label className="sm:col-span-2">
               <Label className="text-xs">عنوان</Label>
-              <Input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="mt-1" placeholder="مثلاً غیبت در روز شنبه" />
+              <Input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="mt-1" placeholder="مثلاً تأخیر در ورود به مدرسه" />
             </label>
 
             <label>

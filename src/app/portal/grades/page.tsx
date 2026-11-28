@@ -4,6 +4,8 @@ import StudentPortalShell from "@/components/student/StudentPortalShell";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedStudent } from "@/lib/auth/student-session";
 import { getPersianGradeName } from "@/lib/persian";
+import SubjectGradeRow from "@/components/student/SubjectGradeRow";
+import OverallGradeProgressChart from "@/components/student/OverallGradeProgressChart";
 
 export const metadata = {
   title: "نمرات و کارنامه | دبیرستان شاهد حضرت خدیجه (ص)",
@@ -88,8 +90,43 @@ export default async function StudentGradesPage({ searchParams }: PageProps) {
           ? (secondTermScores.reduce((sum, score) => sum + score, 0) / secondTermScores.length).toFixed(2)
           : "—",
       subjectAverage: subjectAverage ?? "—",
+      progressPoints: assessments
+        .filter((item) => item.subject === subject && item.assessmentDate)
+        .map((item) => ({
+          id: item.id,
+          title: item.title,
+          date: item.assessmentDate!.toISOString(),
+          score: Number(item.score),
+        })),
     };
   });
+
+  const monthlyAssessmentGroups = Array.from(
+    assessments.reduce((groups, assessment) => {
+      const date = assessment.assessmentDate ?? assessment.createdAt;
+      const key = `${date.getFullYear()}-${date.getMonth()}`;
+      const existing = groups.get(key);
+      const entry = { assessment, date };
+
+      if (existing) {
+        existing.items.push(entry);
+      } else {
+        groups.set(key, {
+          key,
+          label: new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+            year: "numeric",
+            month: "long",
+          }).format(date),
+          date,
+          items: [entry],
+        });
+      }
+
+      return groups;
+    }, new Map<string, { key: string; label: string; date: Date; items: Array<{ assessment: (typeof assessments)[number]; date: Date }> }>()),
+  )
+    .map(([, group]) => group)
+    .sort((first, second) => second.date.getTime() - first.date.getTime());
 
   const scoreValues = grades.map((item) => Number(item.score));
   const average =
@@ -187,6 +224,8 @@ export default async function StudentGradesPage({ searchParams }: PageProps) {
               </div>
             </section>
 
+            <OverallGradeProgressChart points={assessments.filter((item) => item.assessmentDate).map((item) => ({ id: item.id, subject: item.subject, title: item.title, date: item.assessmentDate!.toISOString(), score: Number(item.score) }))} />
+
             <section className="rounded-2xl border bg-background p-5 shadow-sm">
               <div className="mb-4">
                 <h2 className="font-semibold">کارنامه سال تحصیلی {selectedYear.title}</h2>
@@ -219,13 +258,13 @@ export default async function StudentGradesPage({ searchParams }: PageProps) {
                     </thead>
                     <tbody>
                       {rows.map((row) => (
-                        <tr key={row.subject} className="border-b last:border-0">
-                          <th scope="row" className="py-3 text-right font-medium">{row.subject}</th>
-                          {row.grades.map((score, index) => (
-                            <td key={index} className="py-3 text-center">{score}</td>
-                          ))}
-                          <td className="py-3 text-center">{row.subjectAverage}</td>
-                        </tr>
+                        <SubjectGradeRow
+                          key={row.subject}
+                          subject={row.subject}
+                          grades={row.grades}
+                          subjectAverage={row.subjectAverage}
+                          progressPoints={row.progressPoints}
+                        />
                       ))}
                     </tbody>
                   </table>
@@ -236,49 +275,52 @@ export default async function StudentGradesPage({ searchParams }: PageProps) {
 
             <section className="rounded-2xl border bg-background p-5 shadow-sm">
               <div className="mb-4">
-                <h2 className="font-semibold">ارزیابی‌های هفتگی</h2>
+                <h2 className="font-semibold">ارزیابی‌های ماهانه</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  آزمون‌ها و فعالیت‌های هفتگی ثبت‌شده توسط مدرس
+                  آزمون‌ها و فعالیت‌های ثبت‌شده، به تفکیک ماه و سال
                 </p>
               </div>
 
               {assessments.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  هنوز ارزیابی هفتگی برای این سال تحصیلی ثبت نشده است.
+                  هنوز ارزیابی ماهانه برای این سال تحصیلی ثبت نشده است.
                 </p>
               ) : (
-                <>
-                  <p className="mb-3 text-xs text-muted-foreground sm:hidden">
-                    برای مشاهده همه ستون‌ها، جدول را به چپ و راست بکشید.
-                  </p>
-                  <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="جدول ارزیابی‌های هفتگی">
-                  <table className="w-full min-w-[720px] text-sm">
-                    <caption className="sr-only">ارزیابی‌های هفتگی</caption>
-                    <thead>
-                      <tr className="border-b text-right text-muted-foreground">
-                        <th scope="col" className="pb-3 font-medium">درس</th>
-                        <th scope="col" className="pb-3 font-medium">عنوان</th>
-                        <th scope="col" className="pb-3 text-center font-medium">تاریخ</th>
-                        <th scope="col" className="pb-3 text-center font-medium">نمره</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {assessments.map((item) => (
-                        <tr key={item.id} className="border-b last:border-0">
-                          <th scope="row" className="py-3 text-right font-medium">{item.subject}</th>
-                          <td className="py-3">{item.title}</td>
-                          <td className="py-3 text-center">
-                            {item.assessmentDate
-                              ? new Intl.DateTimeFormat("fa-IR").format(item.assessmentDate)
-                              : "—"}
-                          </td>
-                          <td className="py-3 text-center">{item.score.toString()}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  </div>
-                </>
+                <div className="space-y-5">
+                  {monthlyAssessmentGroups.map((group) => (
+                    <section key={group.key} className="overflow-hidden rounded-xl border border-[#E7E2DA]">
+                      <h3 className="bg-[#F1F5E8] px-4 py-3 text-sm font-semibold text-[#194342]">{group.label}</h3>
+                      <p className="px-4 pt-3 text-xs text-muted-foreground sm:hidden">
+                        برای مشاهده همه ستون‌ها، جدول را به چپ و راست بکشید.
+                      </p>
+                      <div className="overflow-x-auto px-4 pb-3" tabIndex={0} role="region" aria-label={`ارزیابی‌های ${group.label}`}>
+                        <table className="w-full min-w-[720px] text-sm">
+                          <caption className="sr-only">ارزیابی‌های ماه {group.label}</caption>
+                          <thead>
+                            <tr className="border-b text-right text-muted-foreground">
+                              <th scope="col" className="py-3 font-medium">درس</th>
+                              <th scope="col" className="py-3 font-medium">عنوان</th>
+                              <th scope="col" className="py-3 text-center font-medium">تاریخ</th>
+                              <th scope="col" className="py-3 text-center font-medium">نمره</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {group.items.map(({ assessment, date }) => (
+                              <tr key={assessment.id} className="border-b last:border-0">
+                                <th scope="row" className="py-3 text-right font-medium">{assessment.subject}</th>
+                                <td className="py-3">{assessment.title}</td>
+                                <td className="py-3 text-center">
+                                  {new Intl.DateTimeFormat("fa-IR-u-ca-persian").format(date)}
+                                </td>
+                                <td className="py-3 text-center">{assessment.score.toString()}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  ))}
+                </div>
               )}
             </section>
           </>

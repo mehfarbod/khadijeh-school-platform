@@ -23,26 +23,26 @@ enum CourseRegistrationStatus {
 }
 
 model User {
-  id                 String   @id @default(cuid())
+  id                 String    @id @default(cuid())
   name               String?
-  email              String?  @unique
+  email              String?   @unique
   passwordHash       String?
-  mustChangePassword Boolean  @default(false)
-  sessionVersion     Int      @default(0)
+  mustChangePassword Boolean   @default(false)
+  sessionVersion     Int       @default(0)
   lastLoginAt        DateTime?
   image              String?
-  role               UserRole @default(CONTENT_MANAGER)
-  isActive           Boolean  @default(true)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  role               UserRole  @default(CONTENT_MANAGER)
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  createdCourses           Course[] @relation("CourseCreatedBy")
+  createdCourses           Course[]                 @relation("CourseCreatedBy")
   createdEducationalVideos EducationalVideo[]
   staff                    Staff?
   permissions              UserPermission[]
   adminPasswordResetOtps   AdminPasswordResetOtp[]
-  enteredGrades            StudentGrade[] @relation("GradeTeacher")
-  enteredAssessments       StudentAssessment[] @relation("AssessmentTeacher")
+  enteredGrades            StudentGrade[]           @relation("GradeTeacher")
+  enteredAssessments       StudentAssessment[]      @relation("AssessmentTeacher")
   teacherClassAssignments  TeacherClassAssignment[]
 }
 
@@ -85,15 +85,16 @@ model Student {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  enrollments         StudentEnrollment[]
-  courseRegistrations CourseRegistration[]
-  birthdays           Birthday[]
-  studentAccount      StudentAccount?
-  studentOtps         StudentOtp[]
-  grades              StudentGrade[]
-  assessments         StudentAssessment[]
-  reviewItems         StudentReviewItem[]
-  outstandingRecords OutstandingStudent[]
+  enrollments                StudentEnrollment[]
+  courseRegistrations        CourseRegistration[]
+  birthdays                  Birthday[]
+  studentAccount             StudentAccount?
+  studentOtps                StudentOtp[]
+  grades                     StudentGrade[]
+  assessments                StudentAssessment[]
+  reviewItems                StudentReviewItem[]
+  outstandingRecords         OutstandingStudent[]
+  scientificGroupMemberships ScientificGroupMember[]
 
   @@index([isActive])
   @@index([birthday])
@@ -102,15 +103,15 @@ model Student {
 }
 
 model StudentAccount {
-  id                 String   @id @default(cuid())
-  studentId          String   @unique
+  id                 String    @id @default(cuid())
+  studentId          String    @unique
   passwordHash       String?
-  mustChangePassword Boolean  @default(true)
-  sessionVersion     Int      @default(0)
-  isActive            Boolean  @default(true)
-  lastLoginAt         DateTime?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  mustChangePassword Boolean   @default(true)
+  sessionVersion     Int       @default(0)
+  isActive           Boolean   @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 }
@@ -133,24 +134,26 @@ model StudentOtp {
 }
 
 model Staff {
-  id        String   @id @default(cuid())
-  nationalId String? @unique
-  firstName String
-  lastName  String
-  position  String
-  subject   String?
-  category  String
-  bio       String?
-  education String?
-  photo     String?
-  phone     String?
-  email     String?
-  userId    String?  @unique
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String   @id @default(cuid())
+  nationalId String?  @unique
+  firstName  String
+  lastName   String
+  position   String
+  subject    String?
+  category   String
+  bio        String?
+  education  String?
+  photo      String?
+  phone      String?
+  email      String?
+  userId     String?  @unique
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user                       User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  ledScientificGroups        ScientificGroup[]       @relation("ScientificGroupLeader")
+  scientificGroupMemberships ScientificGroupMember[]
 
   @@index([category])
   @@index([isActive])
@@ -173,15 +176,15 @@ model AdminPasswordResetOtp {
 }
 
 model Permission {
-  id          String           @id @default(cuid())
-  key         String           @unique
-  name        String
-  group       String
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  group     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  roles       RolePermission[]
-  users       UserPermission[]
+  roles RolePermission[]
+  users UserPermission[]
 }
 
 model RolePermission {
@@ -255,10 +258,10 @@ model CourseRegistration {
   course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   student Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
+  @@unique([courseId, studentId])
   @@index([courseId])
   @@index([studentId])
   @@index([status])
-  @@unique([courseId, studentId])
 }
 
 enum AdmissionApplicationStatus {
@@ -288,27 +291,52 @@ model TopStudent {
 }
 
 model ScientificGroup {
-  id          String                  @id @default(cuid())
-  name        String                  @unique
-  description String?
-  isPublished Boolean                 @default(false)
-  createdAt   DateTime                @default(now())
-  updatedAt   DateTime                @updatedAt
-  minutes     ScientificGroupMinute[]
+  id            String                  @id @default(cuid())
+  name          String                  @unique
+  description   String?
+  isPublished   Boolean                 @default(false)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  leaderStaffId String?
+  leader        Staff?                  @relation("ScientificGroupLeader", fields: [leaderStaffId], references: [id], onDelete: SetNull)
+  minutes       ScientificGroupMinute[]
+  members       ScientificGroupMember[]
 
   @@index([isPublished])
+  @@index([leaderStaffId])
+}
+
+model ScientificGroupMember {
+  id        String   @id @default(cuid())
+  groupId   String
+  studentId String?
+  staffId   String?
+  createdAt DateTime @default(now())
+
+  group   ScientificGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student Student?        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  staff   Staff?          @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, studentId])
+  @@unique([groupId, staffId])
+  @@index([studentId])
+  @@index([staffId])
 }
 
 model ScientificGroupMinute {
-  id          String          @id @default(cuid())
-  groupId     String
-  title       String
-  heldOn      DateTime?
-  content     String
-  isPublished Boolean         @default(false)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  group       ScientificGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  id                String          @id @default(cuid())
+  groupId           String
+  title             String
+  heldOn            DateTime?
+  content           String
+  topics            String?
+  decisions         String?
+  followUpActions   String?
+  responsiblePerson String?
+  isPublished       Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  group             ScientificGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([groupId, isPublished])
   @@index([heldOn])
@@ -357,6 +385,7 @@ model StudentGrade {
   term           String
   score          Decimal  @db.Decimal(5, 2)
   teacherId      String?
+  classSubjectId String?
   description    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -364,51 +393,57 @@ model StudentGrade {
   student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   teacher      User?        @relation("GradeTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  classSubject ClassSubject? @relation(fields: [classSubjectId], references: [id], onDelete: SetNull)
 
   @@unique([studentId, academicYearId, subject, term])
   @@index([studentId])
   @@index([academicYearId])
   @@index([teacherId])
   @@index([subject])
+  @@index([classSubjectId])
+  @@unique([studentId, classSubjectId, term])
   @@index([term])
 }
 
 model StudentAssessment {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   studentId      String
   academicYearId String
   subject        String
-  type           String   @default("هفتگی")
+  type           String    @default("هفتگی")
   title          String
   assessmentDate DateTime?
-  score          Decimal  @db.Decimal(5, 2)
+  score          Decimal   @db.Decimal(5, 2)
   teacherId      String?
+  classSubjectId String?
   description    String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   student      Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
   teacher      User?        @relation("AssessmentTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  classSubject ClassSubject? @relation(fields: [classSubjectId], references: [id], onDelete: SetNull)
 
   @@index([studentId])
   @@index([academicYearId])
   @@index([subject])
   @@index([assessmentDate])
   @@index([teacherId])
+  @@index([classSubjectId])
 }
 
 model StudentReviewItem {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   studentId   String
-  type        String   @default("GENERAL")
+  type        String    @default("GENERAL")
   title       String
   description String?
   occurredAt  DateTime?
-  status      String   @default("OPEN")
-  isVisible   Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  status      String    @default("OPEN")
+  isVisible   Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
@@ -437,9 +472,9 @@ model Birthday {
   grade     String
   birthday  String
   photo     String?
-  isVisible Boolean   @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  isVisible Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   student Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
 
@@ -540,18 +575,18 @@ model GalleryItem {
 }
 
 model AboutPage {
-  id                  String   @id @default("school-about")
-  heroBadge           String
-  heroTitle           String
-  heroDescription     String
-  introEyebrow        String
-  introTitle          String
-  introContent        String
-  stats               Json
-  values              Json
-  communityTitle      String
+  id                   String   @id @default("school-about")
+  heroBadge            String
+  heroTitle            String
+  heroDescription      String
+  introEyebrow         String
+  introTitle           String
+  introContent         String
+  stats                Json
+  values               Json
+  communityTitle       String
   communityDescription String
-  updatedAt           DateTime @updatedAt
+  updatedAt            DateTime @updatedAt
 
   @@map("AboutPage")
 }
@@ -570,68 +605,68 @@ model EducationalProgram {
 
   weeklySchedule           WeeklySchedule?
   examSchedule             ExamSchedule?
-  calendarEvents            EducationalCalendarEvent[]
-  parentMeetings            ParentMeeting[]
-  familyCounselingSessions  FamilyCounselingSession[]
+  calendarEvents           EducationalCalendarEvent[]
+  parentMeetings           ParentMeeting[]
+  familyCounselingSessions FamilyCounselingSession[]
 
   @@index([isActive])
   @@index([createdAt])
 }
 
 model WeeklySchedule {
-  id          String   @id @default(cuid())
-  programId   String   @unique
-  imageUrl    String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(cuid())
+  programId String   @unique
+  imageUrl  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  program EducationalProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  program EducationalProgram    @relation(fields: [programId], references: [id], onDelete: Cascade)
   entries WeeklyScheduleEntry[]
 }
 
 model WeeklyScheduleEntry {
-  id          String   @id @default(cuid())
-  scheduleId  String
-  className   String
-  day         String
-  startTime   String
-  endTime     String?
-  subject     String
-  teacher     String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  scheduleId String
+  className  String
+  day        String
+  startTime  String
+  endTime    String?
+  subject    String
+  teacher    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   schedule WeeklySchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  
+
+  @@unique([scheduleId, className, day, startTime])
   @@index([scheduleId])
   @@index([className])
   @@index([day])
-  @@unique([scheduleId, className, day, startTime])
 }
 
 model ExamSchedule {
-  id          String   @id @default(cuid())
-  programId   String   @unique
-  imageUrl    String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id        String   @id @default(cuid())
+  programId String   @unique
+  imageUrl  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  program EducationalProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  program EducationalProgram  @relation(fields: [programId], references: [id], onDelete: Cascade)
   entries ExamScheduleEntry[]
 }
 
 model ExamScheduleEntry {
-  id          String   @id @default(cuid())
-  scheduleId  String
-  subject     String
-  date        String
-  time        String?
-  grade       String
-  className   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id         String   @id @default(cuid())
+  scheduleId String
+  subject    String
+  date       String
+  time       String?
+  grade      String
+  className  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   schedule ExamSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
 
@@ -740,13 +775,13 @@ model EmailOtp {
 }
 
 model AcademicYear {
-  id        String   @id @default(cuid())
-  title     String   @unique
+  id        String    @id @default(cuid())
+  title     String    @unique
   startDate DateTime?
   endDate   DateTime?
-  isCurrent Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isCurrent Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   enrollments           StudentEnrollment[]
   classes               Class[]
@@ -767,13 +802,48 @@ model Class {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  academicYear      AcademicYear             @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  enrollments       StudentEnrollment[]
+  academicYear       AcademicYear             @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  enrollments        StudentEnrollment[]
   teacherAssignments TeacherClassAssignment[]
+  subjectAssignments ClassSubject[]
 
   @@unique([academicYearId, grade, name])
   @@index([academicYearId])
   @@index([grade])
+  @@index([isActive])
+}
+
+model Subject {
+  id             String   @id @default(cuid())
+  name           String
+  normalizedName String   @unique
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  classSubjects ClassSubject[]
+
+  @@index([isActive])
+  @@index([name])
+}
+
+model ClassSubject {
+  id        String   @id @default(cuid())
+  classId   String
+  subjectId String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  class              Class                    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject            Subject                  @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacherAssignments TeacherClassAssignment[]
+  grades              StudentGrade[]
+  assessments         StudentAssessment[]
+
+  @@unique([classId, subjectId])
+  @@index([classId])
+  @@index([subjectId])
   @@index([isActive])
 }
 
@@ -782,15 +852,18 @@ model TeacherClassAssignment {
   classId   String
   teacherId String
   subject   String?
+  classSubjectId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   class   Class @relation(fields: [classId], references: [id], onDelete: Cascade)
   teacher User  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classSubject ClassSubject? @relation(fields: [classSubjectId], references: [id], onDelete: SetNull)
 
   @@unique([classId, teacherId, subject])
   @@index([classId])
   @@index([teacherId])
+  @@index([classSubjectId])
 }
 
 model StudentEnrollment {
@@ -868,36 +941,36 @@ model AdmissionApplication {
 }
 
 model SchoolSettings {
-  id                    String   @id @default("school-settings")
-  schoolName            String
-  heroTitle             String
-  heroDescription       String
-  footerTitle           String
-  footerDescription     String
-  officialName          String?
-  slogan                String?
-  phone                 String?
-  mobile                String?
-  email                 String?
-  address               String?
-  postalCode            String?
-  workingHours          String?
-  logoUrl               String?
-  faviconUrl            String?
-  siteTitle             String?
-  siteDescription       String?
-  footerText            String?
-  mapUrl                String?
-  namAddressUrl         String?
-  eitaaUrl              String?
-  baleUrl               String?
-  skyroomUrl            String?
-  schoolStatusEnabled   Boolean  @default(false)
-  schoolStatus          String?
-  showNews              Boolean  @default(true)
-  showEvents            Boolean  @default(true)
-  showBirthdays         Boolean  @default(true)
-  showTopStudents       Boolean  @default(true)
-  showDailyAbsences     Boolean  @default(true)
-  updatedAt             DateTime @updatedAt
+  id                  String   @id @default("school-settings")
+  schoolName          String
+  heroTitle           String
+  heroDescription     String
+  footerTitle         String
+  footerDescription   String
+  officialName        String?
+  slogan              String?
+  phone               String?
+  mobile              String?
+  email               String?
+  address             String?
+  postalCode          String?
+  workingHours        String?
+  logoUrl             String?
+  faviconUrl          String?
+  siteTitle           String?
+  siteDescription     String?
+  footerText          String?
+  mapUrl              String?
+  namAddressUrl       String?
+  eitaaUrl            String?
+  baleUrl             String?
+  skyroomUrl          String?
+  schoolStatusEnabled Boolean  @default(false)
+  schoolStatus        String?
+  showNews            Boolean  @default(true)
+  showEvents          Boolean  @default(true)
+  showBirthdays       Boolean  @default(true)
+  showTopStudents     Boolean  @default(true)
+  showDailyAbsences   Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
 }

@@ -1,8 +1,53 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
+import { normalizeImageReference } from "@/lib/media/image-reference";
+import { promotePendingImage, rollbackPromotedImage } from "@/lib/media/image-storage";
+import { prisma } from "@/lib/prisma";
+import { galleryItemSchema } from "@/lib/validation/gallery";
 
-const schema=z.object({title:z.string().trim().min(1,"عنوان تصویر الزامی است.").max(200),category:z.string().trim().min(1,"دسته‌بندی الزامی است."),categoryLabel:z.string().trim().min(1,"عنوان دسته‌بندی الزامی است."),date:z.string().trim().min(1,"تاریخ الزامی است."),imageUrl:z.string().trim().min(1,"تصویر الزامی است."),description:z.string().trim().max(2000).optional().nullable(),isActive:z.boolean().optional()});
-export async function GET(req:NextRequest){try{const sp=new URL(req.url).searchParams;const activeOnly=sp.get("activeOnly")!=="false";if(!activeOnly)await requirePermission("gallery.manage");const items=await prisma.galleryItem.findMany({where:{...(activeOnly?{isActive:true}:{}),...(sp.get("category")?{category:sp.get("category")!}:{})},orderBy:{createdAt:"desc"}});return NextResponse.json(items)}catch(error){const status=error instanceof Error&&error.message==="UNAUTHORIZED"?401:error instanceof Error&&error.message==="FORBIDDEN"?403:500;return NextResponse.json({error:status===401?"احراز هویت الزامی است.":status===403?"مجوز مدیریت گالری را ندارید.":"خطا در دریافت گالری"},{status})}}
-export async function POST(req:NextRequest){try{await requirePermission("gallery.manage");const r=schema.safeParse(await req.json());if(!r.success)return NextResponse.json({error:"اطلاعات تصویر معتبر نیست.",details:r.error.flatten().fieldErrors},{status:400});const x=r.data;return NextResponse.json(await prisma.galleryItem.create({data:{...x,description:x.description||null,isActive:x.isActive??true}}),{status:201})}catch(e){const status=e instanceof Error&&e.message==="UNAUTHORIZED"?401:e instanceof Error&&e.message==="FORBIDDEN"?403:500;return NextResponse.json({error:status===403?"مجوز مدیریت گالری را ندارید.":"خطا در ایجاد تصویر"},{status})}}
+export async function GET(request: NextRequest) {
+  try {
+    const searchParams = new URL(request.url).searchParams;
+    const activeOnly = searchParams.get("activeOnly") !== "false";
+    if (!activeOnly) await requirePermission("gallery.manage");
+
+    const items = await prisma.galleryItem.findMany({
+      where: {
+        ...(activeOnly ? { isActive: true } : {}),
+        ...(searchParams.get("category") ? { category: searchParams.get("category")! } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json(items);
+  } catch (error) {
+    const status = error instanceof Error && error.message === "UNAUTHORIZED" ? 401 : error instanceof Error && error.message === "FORBIDDEN" ? 403 : 500;
+    return NextResponse.json({ error: status === 401 ? "احراز هویت الزامی است." : status === 403 ? "مجوز مدیریت گالری را ندارید." : "خطا در دریافت گالری" }, { status });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  let promotedImage: string | null = null;
+  try {
+    await requirePermission("gallery.manage");
+    const parsed = galleryItemSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: "اطلاعات تصویر معتبر نیست.", details: parsed.error.flatten().fieldErrors }, { status: 400 });
+
+    const imageUrl = normalizeImageReference(parsed.data.imageUrl, "gallery");
+    if (!imageUrl) return NextResponse.json({ error: "آدرس تصویر باید یک URL معتبر HTTP/HTTPS یا تصویر بارگذاری‌شده گالری باشد." }, { status: 400 });
+    if (await promotePendingImage(imageUrl, "gallery")) promotedImage = imageUrl;
+
+    const item = await prisma.galleryItem.create({
+      data: {
+        ...parsed.data,
+        imageUrl,
+        description: parsed.data.description || null,
+        isActive: parsed.data.isActive ?? true,
+      },
+    });
+    return NextResponse.json(item, { status: 201 });
+  } catch (error) {
+    if (promotedImage) await rollbackPromotedImage(promotedImage, "gallery");
+    const status = error instanceof Error && error.message === "UNAUTHORIZED" ? 401 : error instanceof Error && error.message === "FORBIDDEN" ? 403 : 500;
+    return NextResponse.json({ error: status === 401 ? "احراز هویت الزامی است." : status === 403 ? "مجوز مدیریت گالری را ندارید." : "خطا در ایجاد تصویر" }, { status });
+  }
+}

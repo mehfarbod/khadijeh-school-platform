@@ -4,17 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
 
 const createTopStudentSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(1, "نام الزامی است.")
-    .max(100, "نام بیش از حد طولانی است."),
-
-  lastName: z
-    .string()
-    .trim()
-    .min(1, "نام خانوادگی الزامی است.")
-    .max(100, "نام خانوادگی بیش از حد طولانی است."),
+  studentId: z.string().trim().min(1, "انتخاب دانش‌آموز الزامی است."),
+  academicYearId: z.string().trim().min(1, "انتخاب سال تحصیلی الزامی است."),
+  classId: z.string().trim().min(1, "انتخاب کلاس الزامی است."),
 
   grade: z
     .string()
@@ -28,12 +20,6 @@ const createTopStudentSchema = z.object({
     .min(1, "دستاورد الزامی است.")
     .max(500, "توضیح دستاورد بیش از حد طولانی است."),
 
-  academicYear: z
-    .string()
-    .trim()
-    .min(1, "سال تحصیلی الزامی است.")
-    .max(20, "سال تحصیلی نامعتبر است."),
-
   category: z
     .string()
     .trim()
@@ -41,7 +27,6 @@ const createTopStudentSchema = z.object({
     .nullable()
     .optional(),
 
-  className: z.string().trim().min(1, "نام کلاس الزامی است.").max(100),
   rank: z.number().int().min(1).max(3),
 
   isActive: z.boolean().optional(),
@@ -103,45 +88,72 @@ export async function POST(request: NextRequest) {
 
     const data = result.data;
 
-    const schoolClass = await prisma.class.findFirst({
-      where: {
-        name: data.className,
-        grade: data.grade,
-        isActive: true,
-        academicYear: { isCurrent: true, title: data.academicYear },
-      },
-      select: { id: true },
-    });
-    if (!schoolClass) {
-      return NextResponse.json(
-        { error: "کلاس انتخاب‌شده برای پایه و سال تحصیلی جاری معتبر نیست." },
-        { status: 400 }
-      );
-    }
+    const student = await prisma.$transaction(async (tx) => {
+      const enrollment = await tx.studentEnrollment.findFirst({
+        where: {
+          studentId: data.studentId,
+          academicYearId: data.academicYearId,
+          classId: data.classId,
+          grade: data.grade,
+          student: { isActive: true },
+          class: { is: { isActive: true } },
+        },
+        select: {
+          student: { select: { firstName: true, lastName: true } },
+          academicYear: { select: { title: true } },
+          class: { select: { name: true } },
+        },
+      });
 
-    const occupied = await prisma.topStudent.findFirst({
-      where: { academicYear: data.academicYear, className: data.className, rank: data.rank, isActive: true },
-      select: { id: true },
-    });
-    if (occupied) return NextResponse.json({ error: "این رتبه برای کلاس و سال تحصیلی انتخاب‌شده قبلاً ثبت شده است." }, { status: 409 });
+      if (!enrollment?.class) throw new Error("INVALID_ENROLLMENT");
 
-    const student = await prisma.topStudent.create({
-      data: {
-        firstName: data.firstName,
-        lastName: data.lastName,
-        grade: data.grade,
-        achievement: data.achievement,
-        academicYear: data.academicYear,
-        category: data.category || null,
-        className: data.className,
-        rank: data.rank,
-        isActive: data.isActive ?? true,
-      },
-    });
+      const occupied = await tx.topStudent.findFirst({
+        where: {
+          academicYear: enrollment.academicYear.title,
+          grade: data.grade,
+          className: enrollment.class.name,
+          rank: data.rank,
+          isActive: true,
+        },
+        select: { id: true },
+      });
+      if (occupied) throw new Error("RANK_OCCUPIED");
+
+      return tx.topStudent.create({
+        data: {
+          firstName: enrollment.student.firstName,
+          lastName: enrollment.student.lastName,
+          grade: data.grade,
+          achievement: data.achievement,
+          academicYear: enrollment.academicYear.title,
+          category: data.category || null,
+          className: enrollment.class.name,
+          rank: data.rank,
+          isActive: data.isActive ?? true,
+        },
+      });
+    }, { isolationLevel: "Serializable" });
 
     return NextResponse.json(student, { status: 201 });
   } catch (error) {
     console.error("POST /api/top-students error:", error);
+
+    if (error instanceof Error && error.message === "INVALID_ENROLLMENT") {
+      return NextResponse.json(
+        { error: "دانش‌آموز انتخاب‌شده ثبت‌نام فعال و معتبری در این کلاس و سال تحصیلی ندارد." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      (error instanceof Error && error.message === "RANK_OCCUPIED") ||
+      (typeof error === "object" && error !== null && "code" in error && error.code === "P2034")
+    ) {
+      return NextResponse.json(
+        { error: "این رتبه برای پایه، کلاس و سال تحصیلی انتخاب‌شده قبلاً ثبت شده است." },
+        { status: 409 }
+      );
+    }
 
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       return NextResponse.json(

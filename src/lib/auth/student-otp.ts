@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { generateOtp, getOtpExpiration, hashOtp, verifyOtp } from "@/lib/auth/otp";
 import { sendSmsOtp } from "@/lib/notifications/sms";
+import {
+  getStudentRecoveryPhone,
+  isCurrentStudentRecoveryPhone,
+} from "@/lib/auth/student-recovery-state";
 
 export const STUDENT_OTP_REQUEST_MESSAGE =
   "اگر کد ملی واردشده مربوط به یک حساب واجد شرایط باشد، کد تأیید ارسال خواهد شد.";
@@ -30,7 +34,7 @@ export async function requestStudentPasswordResetOtp(nationalId: string) {
     return genericRequestResult();
   }
 
-  const phone = student.mobile?.trim() || student.fatherMobile?.trim() || "";
+  const phone = getStudentRecoveryPhone(student);
 
   if (!phone) {
     return genericRequestResult();
@@ -75,10 +79,33 @@ export async function requestStudentPasswordResetOtp(nationalId: string) {
   }
 
   try {
-    const activation = await prisma.studentOtp.updateMany({
-      where: { id: otp.id, consumedAt: { not: null } },
-      data: { consumedAt: null },
-    });
+    const activation = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Student" WHERE "id" = ${student.id} FOR UPDATE`;
+      const currentStudent = await tx.student.findUnique({
+        where: { id: student.id },
+        select: {
+          nationalId: true,
+          isActive: true,
+          mobile: true,
+          fatherMobile: true,
+          studentAccount: { select: { isActive: true } },
+        },
+      });
+
+      if (
+        !currentStudent?.isActive
+        || currentStudent.nationalId !== nationalId
+        || currentStudent.studentAccount?.isActive !== true
+        || !isCurrentStudentRecoveryPhone(phone, currentStudent)
+      ) {
+        return { count: 0 };
+      }
+
+      return tx.studentOtp.updateMany({
+        where: { id: otp.id, consumedAt: { not: null } },
+        data: { consumedAt: null },
+      });
+    }, { isolationLevel: "Serializable" });
 
     if (activation.count !== 1) {
       console.error("Student password reset OTP activation failed.");
@@ -98,67 +125,90 @@ export async function verifyStudentPasswordResetOtp(
   nationalId: string,
   code: string,
 ): Promise<VerifyStudentOtpResult> {
-  const otp = await prisma.studentOtp.findFirst({
-    where: {
-      consumedAt: null,
-      student: {
-        nationalId,
-        isActive: true,
-        studentAccount: { is: { isActive: true } },
-      },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: {
-      id: true,
-      codeHash: true,
-      expiresAt: true,
-      attempts: true,
-      student: {
-        select: {
-          id: true,
-          studentAccount: { select: { sessionVersion: true } },
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const otp = await tx.studentOtp.findFirst({
+      where: {
+        consumedAt: null,
+        student: {
+          nationalId,
+          isActive: true,
+          studentAccount: { is: { isActive: true } },
         },
       },
-    },
-  });
-
-  if (!otp) {
-    return { success: false };
-  }
-
-  if (otp.expiresAt < new Date()) {
-    return { success: false };
-  }
-
-  if (otp.attempts >= 5) {
-    return { success: false };
-  }
-
-  if (!verifyOtp(code, otp.codeHash)) {
-    const updateResult = await prisma.studentOtp.updateMany({
-      where: { id: otp.id, consumedAt: null, attempts: { lt: 5 } },
-      data: { attempts: { increment: 1 } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        codeHash: true,
+        expiresAt: true,
+        attempts: true,
+        phone: true,
+        student: { select: { id: true } },
+      },
     });
 
-    if (updateResult.count === 0) {
-      return { success: false };
+    if (!otp || otp.expiresAt <= now || otp.attempts >= 5) {
+      return { success: false } as const;
     }
 
-    return { success: false };
-  }
+    await tx.$queryRaw`SELECT "id" FROM "Student" WHERE "id" = ${otp.student.id} FOR UPDATE`;
+    const currentStudent = await tx.student.findUnique({
+      where: { id: otp.student.id },
+      select: {
+        nationalId: true,
+        isActive: true,
+        mobile: true,
+        fatherMobile: true,
+        studentAccount: {
+          select: { isActive: true, sessionVersion: true },
+        },
+      },
+    });
 
-  const consumeResult = await prisma.studentOtp.updateMany({
-    where: { id: otp.id, consumedAt: null, attempts: { lt: 5 } },
-    data: { consumedAt: new Date() },
-  });
+    if (
+      !currentStudent?.isActive
+      || currentStudent.nationalId !== nationalId
+      || currentStudent.studentAccount?.isActive !== true
+      || !isCurrentStudentRecoveryPhone(otp.phone, currentStudent)
+    ) {
+      await tx.studentOtp.updateMany({
+        where: { id: otp.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+      return { success: false } as const;
+    }
 
-  if (consumeResult.count === 0) {
-    return { success: false };
-  }
+    if (!verifyOtp(code, otp.codeHash)) {
+      await tx.studentOtp.updateMany({
+        where: {
+          id: otp.id,
+          consumedAt: null,
+          attempts: { lt: 5 },
+          expiresAt: { gt: now },
+        },
+        data: { attempts: { increment: 1 } },
+      });
+      return { success: false } as const;
+    }
 
-  return {
-    success: true,
-    studentId: otp.student.id,
-    sessionVersion: otp.student.studentAccount!.sessionVersion,
-  };
+    const consumeResult = await tx.studentOtp.updateMany({
+      where: {
+        id: otp.id,
+        consumedAt: null,
+        attempts: { lt: 5 },
+        expiresAt: { gt: now },
+      },
+      data: { consumedAt: now },
+    });
+
+    if (consumeResult.count !== 1) {
+      return { success: false } as const;
+    }
+
+    return {
+      success: true,
+      studentId: otp.student.id,
+      sessionVersion: currentStudent.studentAccount.sessionVersion,
+    } as const;
+  }, { isolationLevel: "Serializable" });
 }

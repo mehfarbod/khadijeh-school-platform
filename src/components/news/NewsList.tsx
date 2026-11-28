@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import IllustrationPlaceholder from "@/components/ui/IllustrationPlaceholder";
 
 interface NewsItem {
   id: string;
@@ -175,16 +175,22 @@ export default function NewsList() {
                     }}
                   />
 
-                  {item.coverImage && (
+                  {item.coverImage ? (
                     <div className="relative aspect-[16/9] overflow-hidden bg-[#F1F5E8]">
-                      <Image
+                      <img
                         src={item.coverImage}
                         alt={item.title}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                       />
                     </div>
+                  ) : (
+                    <IllustrationPlaceholder
+                      variant="news"
+                      alt={`جای تصویر خبر «${item.title}»`}
+                    />
                   )}
 
                   <div className="px-[22px] py-5">
