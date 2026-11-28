@@ -1,13 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { randomUUID } from "crypto";
-import { mkdir, unlink, writeFile } from "fs/promises";
-import path from "path";
 import { z } from "zod";
 
-import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
-
-export const runtime = "nodejs";
+import { parseAparatVideoUrl } from "@/lib/media/aparat";
+import { prisma } from "@/lib/prisma";
 
 const metadataSchema = z.object({
   title: z.string().trim().min(2).max(200),
@@ -17,6 +13,15 @@ const metadataSchema = z.object({
   instructor: z.string().trim().min(2).max(150),
   isActive: z.boolean().default(true),
 });
+
+const aparatUrlSchema = z.string().trim().max(500).superRefine((value, context) => {
+  if (!parseAparatVideoUrl(value)) {
+    context.addIssue({ code: "custom", message: "آدرس ویدئو باید یک لینک معتبر Aparat باشد." });
+  }
+});
+
+const createVideoSchema = metadataSchema.extend({ videoUrl: aparatUrlSchema });
+const updateVideoSchema = metadataSchema.partial().extend({ videoUrl: aparatUrlSchema.optional() });
 
 function slugify(value: string) {
   return value.trim().toLowerCase()
@@ -35,7 +40,9 @@ async function uniqueSlug(title: string) {
   return slug;
 }
 
-const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
+function videoResponse<T extends { videoUrl: string }>(video: T) {
+  return { ...video, embedUrl: parseAparatVideoUrl(video.videoUrl)?.embedUrl ?? null };
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -45,91 +52,54 @@ export async function GET(request: NextRequest) {
     const grade = searchParams.get("grade");
     const subject = searchParams.get("subject");
 
-    if (!activeOnly) {
-      await requirePermission("videos.view");
-    }
-
-    const where = {
-      ...(activeOnly ? { isActive: true } : {}),
-      ...(grade ? { grade } : {}),
-      ...(subject ? { subject } : {}),
-      ...(slug ? { slug } : {}),
-    };
+    if (!activeOnly) await requirePermission("videos.view");
 
     const videos = await prisma.educationalVideo.findMany({
-      where,
+      where: {
+        ...(activeOnly ? { isActive: true } : {}),
+        ...(grade ? { grade } : {}),
+        ...(subject ? { subject } : {}),
+        ...(slug ? { slug } : {}),
+      },
       orderBy: { createdAt: "desc" },
     });
 
     if (slug) {
-      if (!videos[0]) return NextResponse.json({ error: "ویدیو پیدا نشد." }, { status: 404 });
-      return NextResponse.json(videos[0]);
+      if (!videos[0]) return NextResponse.json({ error: "ویدئو پیدا نشد." }, { status: 404 });
+      return NextResponse.json(videoResponse(videos[0]));
     }
-
-    return NextResponse.json(videos);
+    return NextResponse.json(videos.map(videoResponse));
   } catch (error) {
-    console.error("GET /api/videos error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
-    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز مشاهده ویدیوها را ندارید." }, { status: 403 });
-    return NextResponse.json({ error: "خطا در دریافت ویدیوها." }, { status: 500 });
+    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز مشاهده ویدئوها را ندارید." }, { status: 403 });
+    console.error("GET /api/videos failed");
+    return NextResponse.json({ error: "خطا در دریافت ویدئوها." }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  let savedPath: string | null = null;
-
   try {
     const user = await requirePermission("videos.create");
-    const formData = await request.formData();
-
-    const parsed = metadataSchema.safeParse({
-      title: formData.get("title"),
-      subject: formData.get("subject"),
-      grade: formData.get("grade"),
-      duration: formData.get("duration"),
-      instructor: formData.get("instructor"),
-      isActive: formData.get("isActive") !== "false",
-    });
-
+    const parsed = createVideoSchema.safeParse(await request.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: "اطلاعات ویدیو معتبر نیست.", details: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: "اطلاعات ویدئو معتبر نیست.", details: parsed.error.flatten().fieldErrors }, { status: 400 });
     }
 
-    const file = formData.get("video");
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: "فایل ویدیو الزامی است." }, { status: 400 });
-    }
-    if (!file.type.startsWith("video/")) {
-      return NextResponse.json({ error: "فقط فایل ویدیویی مجاز است." }, { status: 400 });
-    }
-    if (file.size > MAX_VIDEO_SIZE) {
-      return NextResponse.json({ error: "حجم ویدیو نباید بیشتر از ۵۰۰ مگابایت باشد." }, { status: 400 });
-    }
-
-    const extension = path.extname(file.name).toLowerCase() || ".mp4";
-    const filename = `${randomUUID()}${extension}`;
-    const uploadDir = path.join(process.cwd(), "public", "uploads", "videos");
-    savedPath = path.join(uploadDir, filename);
-
-    await mkdir(uploadDir, { recursive: true });
-    await writeFile(savedPath, Buffer.from(await file.arrayBuffer()));
-
+    const aparat = parseAparatVideoUrl(parsed.data.videoUrl)!;
     const video = await prisma.educationalVideo.create({
       data: {
         ...parsed.data,
+        videoUrl: aparat.canonicalUrl,
         slug: await uniqueSlug(parsed.data.title),
-        videoUrl: `/uploads/videos/${filename}`,
         createdById: user.user.id,
       },
     });
-
-    return NextResponse.json(video, { status: 201 });
+    return NextResponse.json(videoResponse(video), { status: 201 });
   } catch (error) {
-    if (savedPath) await unlink(savedPath).catch(() => {});
-    console.error("POST /api/videos error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
-    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز افزودن ویدیو را ندارید." }, { status: 403 });
-    return NextResponse.json({ error: "افزودن ویدیو با خطا مواجه شد." }, { status: 500 });
+    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز افزودن ویدئو را ندارید." }, { status: 403 });
+    console.error("POST /api/videos failed");
+    return NextResponse.json({ error: "افزودن ویدئو با خطا مواجه شد." }, { status: 500 });
   }
 }
 
@@ -137,39 +107,42 @@ export async function PATCH(request: NextRequest) {
   try {
     await requirePermission("videos.edit_all");
     const id = new URL(request.url).searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "شناسه ویدیو الزامی است." }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "شناسه ویدئو الزامی است." }, { status: 400 });
 
-    const body = await request.json();
-    const parsed = metadataSchema.partial().safeParse(body);
-    if (!parsed.success) return NextResponse.json({ error: "اطلاعات ویدیو معتبر نیست." }, { status: 400 });
+    const parsed = updateVideoSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: "اطلاعات ویدئو معتبر نیست.", details: parsed.error.flatten().fieldErrors }, { status: 400 });
+    }
 
-    const video = await prisma.educationalVideo.update({ where: { id }, data: parsed.data });
-    return NextResponse.json(video);
+    const data = {
+      ...parsed.data,
+      ...(parsed.data.videoUrl ? { videoUrl: parseAparatVideoUrl(parsed.data.videoUrl)!.canonicalUrl } : {}),
+    };
+    const video = await prisma.educationalVideo.update({ where: { id }, data });
+    return NextResponse.json(videoResponse(video));
   } catch (error) {
-    console.error("PATCH /api/videos error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
-    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز ویرایش ویدیو را ندارید." }, { status: 403 });
-    return NextResponse.json({ error: "ویرایش ویدیو با خطا مواجه شد." }, { status: 500 });
+    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز ویرایش ویدئو را ندارید." }, { status: 403 });
+    console.error("PATCH /api/videos failed");
+    return NextResponse.json({ error: "ویرایش ویدئو با خطا مواجه شد." }, { status: 500 });
   }
 }
+
 export async function DELETE(request: NextRequest) {
   try {
     await requirePermission("videos.edit_all");
     const id = new URL(request.url).searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "شناسه ویدیو الزامی است." }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "شناسه ویدئو الزامی است." }, { status: 400 });
 
-    const video = await prisma.educationalVideo.findUnique({ where: { id }, select: { id: true, videoUrl: true } });
-    if (!video) return NextResponse.json({ error: "ویدیو پیدا نشد." }, { status: 404 });
+    const existing = await prisma.educationalVideo.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return NextResponse.json({ error: "ویدئو پیدا نشد." }, { status: 404 });
 
     await prisma.educationalVideo.delete({ where: { id } });
-    if (video.videoUrl.startsWith("/uploads/videos/")) {
-      await unlink(path.join(process.cwd(), "public", video.videoUrl)).catch(() => {});
-    }
-    return NextResponse.json({ message: "ویدیو حذف شد." });
+    return NextResponse.json({ message: "ویدئو حذف شد." });
   } catch (error) {
-    console.error("DELETE /api/videos error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
-    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز حذف ویدیو را ندارید." }, { status: 403 });
-    return NextResponse.json({ error: "حذف ویدیو با خطا مواجه شد." }, { status: 500 });
+    if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز حذف ویدئو را ندارید." }, { status: 403 });
+    console.error("DELETE /api/videos failed");
+    return NextResponse.json({ error: "حذف ویدئو با خطا مواجه شد." }, { status: 500 });
   }
 }

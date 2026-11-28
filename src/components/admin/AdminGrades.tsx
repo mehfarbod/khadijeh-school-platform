@@ -191,8 +191,8 @@ export default function AdminGrades() {
     setError("");
     setSuccess("");
     const numericScore = Number(assessmentScore);
-    if (!yearId || !studentId || !assessmentSubject.trim() || !assessmentTitle.trim() || !Number.isFinite(numericScore) || numericScore < 0 || numericScore > 20) {
-      setError("سال تحصیلی، دانش‌آموز، درس، عنوان ارزیابی و نمره بین ۰ تا ۲۰ الزامی است.");
+    if (!yearId || !studentId || !assessmentSubject.trim() || !assessmentTitle.trim() || !assessmentDate || !Number.isFinite(numericScore) || numericScore < 0 || numericScore > 20) {
+      setError("سال تحصیلی، دانش‌آموز، درس، عنوان، تاریخ ارزیابی و نمره بین ۰ تا ۲۰ الزامی است.");
       return;
     }
     setAssessmentSaving(true);
@@ -204,7 +204,7 @@ export default function AdminGrades() {
           studentId,
           academicYearId: yearId,
           subject: assessmentSubject,
-          type: "هفتگی",
+          type: "ماهانه",
           title: assessmentTitle,
           assessmentDate: assessmentDate ? assessmentDate.toDate().toISOString() : null,
           score: numericScore,
@@ -213,7 +213,7 @@ export default function AdminGrades() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "ثبت ارزیابی انجام نشد.");
-      setSuccess("ارزیابی هفتگی با موفقیت ثبت شد.");
+      setSuccess("ارزیابی ماهانه با موفقیت ثبت شد.");
       setAssessmentTitle("");
       setAssessmentDate(null);
       setAssessmentScore("");
@@ -424,8 +424,8 @@ export default function AdminGrades() {
       {studentId && (
         <section className="mt-5 rounded-xl border border-border/60 bg-card p-5">
           <div className="mb-5">
-            <h2 className="font-semibold">ارزیابی‌های هفتگی</h2>
-            <p className="mt-1 text-xs text-muted-foreground">اختیاری؛ می‌توانید برای هر درس هر تعداد ارزیابی هفتگی ثبت کنید.</p>
+            <h2 className="font-semibold">ارزیابی‌های ماهانه</h2>
+            <p className="mt-1 text-xs text-muted-foreground">ارزیابی‌های هر درس بر اساس تاریخ، در کارنامه ماه مربوط نمایش داده می‌شوند.</p>
           </div>
           <div className="grid gap-3 md:grid-cols-5">
             <label className="text-sm"><span>درس</span><input value={assessmentSubject} onChange={(e) => setAssessmentSubject(e.target.value)} placeholder="مثلاً ریاضی" className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3" /></label>
@@ -449,7 +449,7 @@ export default function AdminGrades() {
           </div>
           <button type="button" disabled={assessmentSaving} onClick={saveAssessment} className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">
             <Check className="h-4 w-4" />
-            {assessmentSaving ? "در حال ذخیره..." : "ثبت ارزیابی هفتگی"}
+            {assessmentSaving ? "در حال ذخیره..." : "ثبت ارزیابی ماهانه"}
           </button>
           {assessments.length > 0 && (
             <div className="mt-5 overflow-x-auto">

@@ -65,7 +65,7 @@ async function resolveClassId(data: z.infer<typeof studentSchema>) {
 export async function GET(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
-    if (session.user.role !== "TEACHER") await requirePermission("students.view");
+    await requirePermission("students.view");
 
     const { searchParams } = new URL(request.url);
     const academicYearId = searchParams.get("academicYearId");
@@ -87,20 +87,49 @@ export async function GET(request: NextRequest) {
     };
     const mustFilterByEnrollment = !!teacherClassIds || (!inactiveOnly && (!!academicYearId || !!grade || !!className || !!classId));
 
-    const students = await prisma.student.findMany({
-      where: {
-        ...(inactiveOnly ? { isActive: false } : activeOnly ? { isActive: true } : {}),
-        ...(mustFilterByEnrollment ? { enrollments: { some: enrollmentWhere } } : {}),
-      },
-      include: {
-        enrollments: {
-          where: mustFilterByEnrollment ? enrollmentWhere : undefined,
-          include: { academicYear: true, class: true },
-          orderBy: { academicYear: { title: "desc" } },
-        },
-      },
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-    });
+    const studentWhere = {
+      ...(inactiveOnly ? { isActive: false } : activeOnly ? { isActive: true } : {}),
+      ...(mustFilterByEnrollment ? { enrollments: { some: enrollmentWhere } } : {}),
+    };
+
+    const students = session.user.role === "TEACHER"
+      ? await prisma.student.findMany({
+          where: studentWhere,
+          // Teachers only receive classroom-identifying information. Family contacts,
+          // national IDs, address, and other private student fields stay admin-only.
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            photo: true,
+            isActive: true,
+            enrollments: {
+              where: enrollmentWhere,
+              select: {
+                id: true,
+                academicYearId: true,
+                grade: true,
+                className: true,
+                classId: true,
+                academicYear: { select: { id: true, title: true, isCurrent: true } },
+                class: { select: { id: true, name: true, grade: true } },
+              },
+              orderBy: { academicYear: { title: "desc" } },
+            },
+          },
+          orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+        })
+      : await prisma.student.findMany({
+          where: studentWhere,
+          include: {
+            enrollments: {
+              where: mustFilterByEnrollment ? enrollmentWhere : undefined,
+              include: { academicYear: true, class: true },
+              orderBy: { academicYear: { title: "desc" } },
+            },
+          },
+          orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+        });
     return NextResponse.json(students);
   } catch (error) {
     console.error("GET /api/students error:", error);

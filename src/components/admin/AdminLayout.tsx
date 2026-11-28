@@ -56,7 +56,7 @@ const sidebarGroups: SidebarGroup[] = [
       { label: "دانش‌آموزان غیرفعال", href: "/admin/students?status=inactive", icon: UserRoundX },
       { label: "کلاس‌ها", href: "/admin/classes", icon: School },
       { label: "ارتقا و انتقال تحصیلی", href: "/admin/students/academic-transfer", icon: ArrowUpDown },
-      { label: "موارد نیازمند بررسی", href: "/admin/student-review-items", icon: ClipboardList },
+      { label: "سوابق آموزشی و رفتاری", href: "/admin/student-review-items", icon: ClipboardList },
       { label: "کادر مدرسه", href: "/admin/staff", icon: GraduationCap },
     ],
   },
@@ -96,6 +96,7 @@ const sidebarGroups: SidebarGroup[] = [
   {
     label: "تنظیمات",
     items: [
+      { label: "راه‌اندازی مدرسه", href: "/admin/setup", icon: ClipboardList },
       { label: "سال‌های تحصیلی", href: "/admin/academic-years", icon: CalendarRange },
       { label: "کاربران و دسترسی‌ها", href: "/admin/users", icon: UserCog },
       { label: "تنظیمات مدرسه", href: "/admin/settings", icon: Settings },

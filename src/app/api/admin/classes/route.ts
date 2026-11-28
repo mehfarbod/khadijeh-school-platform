@@ -4,10 +4,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import { getTeacherClassIds } from "@/lib/auth/teacher-access";
+import { gradeSchema } from "@/lib/validation/student";
 
 const classSchema = z.object({
   academicYearId: z.string().trim().min(1, "سال تحصیلی الزامی است."),
-  grade: z.string().trim().min(1, "پایه تحصیلی الزامی است.").max(30),
+  grade: gradeSchema,
   name: z.string().trim().min(1, "نام کلاس الزامی است.").max(100),
   isActive: z.boolean().optional(),
 });

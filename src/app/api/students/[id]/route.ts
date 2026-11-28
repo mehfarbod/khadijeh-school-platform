@@ -5,6 +5,7 @@ import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import { jalaliToGregorian } from "@/lib/date/jalali";
 import { studentProfileSchema, studentEnrollmentSchema } from "@/lib/validation/student";
 import { getCurrentStudentEnrollment } from "@/lib/student-current-grade";
+import { invalidateOutstandingStudentRecoveryOtps } from "@/lib/auth/student-recovery-state";
 
 const updateStudentSchema = studentProfileSchema
   .partial()
@@ -110,8 +111,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         : undefined;
 
     const student = await prisma.$transaction(async (tx) => {
-      const [lockedStudent] = await tx.$queryRaw<Array<{ nationalId: string | null }>>`
-        SELECT "nationalId" FROM "Student" WHERE "id" = ${id} FOR UPDATE
+      const [lockedStudent] = await tx.$queryRaw<Array<{
+        nationalId: string | null;
+        mobile: string | null;
+        fatherMobile: string | null;
+        isActive: boolean;
+      }>>`
+        SELECT "nationalId", "mobile", "fatherMobile", "isActive"
+        FROM "Student" WHERE "id" = ${id} FOR UPDATE
       `;
 
       if (!lockedStudent) throw new Error("STUDENT_NOT_FOUND");
@@ -119,6 +126,13 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       const nextNationalId = data.nationalId !== undefined ? data.nationalId || null : undefined;
       const nationalIdChanged =
         nextNationalId !== undefined && nextNationalId !== lockedStudent.nationalId;
+      const mobileChanged =
+        data.mobile !== undefined && (data.mobile || null) !== lockedStudent.mobile;
+      const fatherMobileChanged =
+        data.fatherMobile !== undefined
+        && (data.fatherMobile || null) !== lockedStudent.fatherMobile;
+      const activeChanged =
+        data.isActive !== undefined && data.isActive !== lockedStudent.isActive;
 
       await tx.student.update({
         where: { id },
@@ -150,7 +164,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         },
       });
 
-      if (nationalIdChanged) {
+      if (nationalIdChanged || activeChanged) {
         const currentAccount = await tx.studentAccount.findUnique({
           where: { studentId: id },
           select: { mustChangePassword: true },
@@ -161,10 +175,21 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
             where: { studentId: id },
             data: {
               sessionVersion: { increment: 1 },
-              ...(currentAccount.mustChangePassword ? { passwordHash: null } : {}),
+              ...(nationalIdChanged && currentAccount.mustChangePassword
+                ? { passwordHash: null }
+                : {}),
             },
           });
         }
+      }
+
+      if (
+        nationalIdChanged
+        || mobileChanged
+        || fatherMobileChanged
+        || activeChanged
+      ) {
+        await invalidateOutstandingStudentRecoveryOtps(tx, id);
       }
 
       const enrollmentChanged =
@@ -226,7 +251,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           },
         },
       });
-    });
+    }, { isolationLevel: "Serializable" });
 
     return NextResponse.json(student);
   } catch (error) {
@@ -270,7 +295,15 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     const student = await prisma.student.findUnique({ where: { id } });
     if (!student) return NextResponse.json({ error: "دانش‌آموز موردنظر یافت نشد." }, { status: 404 });
 
-    await prisma.student.update({ where: { id }, data: { isActive: false } });
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Student" WHERE "id" = ${id} FOR UPDATE`;
+      await tx.student.update({ where: { id }, data: { isActive: false } });
+      await tx.studentAccount.updateMany({
+        where: { studentId: id },
+        data: { sessionVersion: { increment: 1 } },
+      });
+      await invalidateOutstandingStudentRecoveryOtps(tx, id);
+    }, { isolationLevel: "Serializable" });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/students/[id] error:", error);

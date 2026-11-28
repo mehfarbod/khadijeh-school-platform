@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
+import { normalizeImageReference } from "@/lib/media/image-reference";
+import { promotePendingImage, rollbackPromotedImage } from "@/lib/media/image-storage";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -96,7 +98,7 @@ export async function GET(
 
     return NextResponse.json(news);
   } catch (error) {
-    console.error("GET /api/news/[id] error:", error);
+    console.error("GET /api/news/[id] failed");
 
     return NextResponse.json(
       { error: "خطا در دریافت خبر" },
@@ -109,6 +111,7 @@ export async function PATCH(
   request: NextRequest,
   context: RouteContext
 ) {
+  let promotedImage: string | null = null;
   try {
     await requirePermission("news.edit");
 
@@ -128,10 +131,21 @@ export async function PATCH(
     }
 
     const data = result.data;
-
+    const coverImage = data.coverImage
+      ? normalizeImageReference(data.coverImage, "news")
+      : data.coverImage;
+    if (data.coverImage && !coverImage) {
+      return NextResponse.json(
+        { error: "آدرس تصویر باید یک URL معتبر HTTP/HTTPS یا تصویر بارگذاری‌شده خبر باشد." },
+        { status: 400 },
+      );
+    }
     const existing = await prisma.news.findUnique({ where: { id } });
     if (!existing) {
       return NextResponse.json({ error: "خبر پیدا نشد" }, { status: 404 });
+    }
+    if (coverImage && await promotePendingImage(coverImage, "news")) {
+      promotedImage = coverImage;
     }
 
     const news = await prisma.news.update({
@@ -150,7 +164,7 @@ export async function PATCH(
           content: data.content,
         }),
         ...(data.coverImage !== undefined && {
-          coverImage: data.coverImage || null,
+          coverImage: coverImage || null,
         }),
         ...(data.author !== undefined && {
           author: data.author || null,
@@ -172,7 +186,8 @@ export async function PATCH(
 
     return NextResponse.json(news);
   } catch (error) {
-    console.error("PATCH /api/news/[id] error:", error);
+    if (promotedImage) await rollbackPromotedImage(promotedImage, "news");
+    console.error("PATCH /api/news/[id] failed");
 
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       return NextResponse.json(
@@ -210,7 +225,7 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("DELETE /api/news/[id] error:", error);
+    console.error("DELETE /api/news/[id] failed");
 
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
       return NextResponse.json(

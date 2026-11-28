@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import Header from "@/components/layout/Header";
 import CoursesFooter from "@/components/courses/CoursesFooter";
+import { getAparatEmbedUrl } from "@/lib/media/aparat";
 import { prisma } from "@/lib/prisma";
 
 const subjectLabels: Record<string, string> = {
@@ -26,6 +27,7 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
   });
 
   if (!video) notFound();
+  const embedUrl = getAparatEmbedUrl(video.videoUrl);
 
   return (
     <>
@@ -39,12 +41,21 @@ export default async function VideoDetailPage({ params }: { params: Promise<{ sl
 
           <div className="overflow-hidden rounded-[22px] border border-[#DBE7C1] bg-white shadow-[0_12px_40px_rgba(25,67,66,0.08)]">
             <div className="aspect-video bg-[#194342]">
-              <video
-                className="h-full w-full"
-                controls
-                preload="metadata"
-                src={video.videoUrl}
-              />
+              {embedUrl ? (
+                <iframe
+                  src={embedUrl}
+                  title={video.title}
+                  className="h-full w-full border-0"
+                  allow="autoplay; fullscreen; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center px-5 text-center text-sm text-white">
+                  لینک Aparat این ویدئو معتبر نیست.
+                </div>
+              )}
             </div>
 
             <div className="p-6 sm:p-8">

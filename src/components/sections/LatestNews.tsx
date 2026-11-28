@@ -1,7 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import IllustrationPlaceholder from "@/components/ui/IllustrationPlaceholder";
 
 interface NewsItem {
   id: string;
@@ -89,16 +89,22 @@ export default async function LatestNews() {
               >
                 <article className="h-full overflow-hidden rounded-2xl border border-[#DBE7C1] bg-white transition-shadow duration-200 group-hover:shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
                   <div className="h-1" style={{ backgroundColor: categoryColor }} />
-                  {item.coverImage && (
+                  {item.coverImage ? (
                     <div className="relative aspect-[16/9] overflow-hidden bg-[#F1F5E8]">
-                      <Image
+                      <img
                         src={item.coverImage}
                         alt={item.title}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                       />
                     </div>
+                  ) : (
+                    <IllustrationPlaceholder
+                      variant="news"
+                      alt={`جای تصویر خبر «${item.title}»`}
+                    />
                   )}
                   <div className="px-[22px] py-5">
                     <div className="mb-3 flex items-center justify-between gap-3">

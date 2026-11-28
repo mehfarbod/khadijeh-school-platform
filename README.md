@@ -17,6 +17,15 @@ See `.env.example` for the required PostgreSQL, session, bootstrap, and local
 development settings. Administrator and staff authentication is handled by the
 Next.js/Prisma National ID and password flow.
 
+## Media storage
+
+Educational videos are referenced by validated Aparat URLs and are not stored
+by the application. Uploaded news, gallery, and schedule images are stored
+under `UPLOAD_ROOT` using fixed namespaces and served from stable `/uploads/`
+URLs. Production requires an absolute writable `UPLOAD_ROOT` outside the
+application release directory. Development uses the ignored
+`.local-uploads/` directory when `UPLOAD_ROOT` is not set.
+
 # Frontend Conventions
 
 The frontend uses Next.js App Router, React 19, Tailwind v4, and Shadcn UI.

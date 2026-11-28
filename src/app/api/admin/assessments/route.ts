@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/auth/authorization";
-import { assertTeacherCanAccessStudent, getTeacherClassIds } from "@/lib/auth/teacher-access";
+import { requirePermission, requireRole } from "@/lib/auth/authorization";
+import { assertTeacherCanAccessStudent, getTeacherClassIds, getTeacherSubjectScopes } from "@/lib/auth/teacher-access";
 
 const assessmentSchema = z.object({
-  studentId: z.string().min(1), academicYearId: z.string().min(1), subject: z.string().trim().min(1).max(100),
-  type: z.string().trim().min(1).max(50).default("هفتگی"), title: z.string().trim().min(1).max(150),
-  assessmentDate: z.string().optional().nullable(), score: z.coerce.number().min(0).max(20), description: z.string().trim().max(500).optional().nullable(),
+  studentId: z.string().min(1), academicYearId: z.string().min(1), classSubjectId: z.string().min(1),
+  type: z.literal("ماهانه").default("ماهانه"), title: z.string().trim().min(1).max(150),
+  assessmentDate: z.string().datetime(), score: z.coerce.number().min(0).max(20), description: z.string().trim().max(500).optional().nullable(),
 });
 
 export async function GET(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.view");
     const params = new URL(request.url).searchParams;
     const studentId = params.get("studentId") || undefined;
     const academicYearId = params.get("academicYearId") || undefined;
@@ -23,17 +24,7 @@ export async function GET(request: NextRequest) {
     }
 
     const teacherSubjectScope = session.user.role === "TEACHER"
-      ? await prisma.teacherClassAssignment.findMany({
-          where: {
-            teacherId: session.user.id,
-            class: { isActive: true, ...(academicYearId ? { academicYearId } : {}) },
-          },
-          select: {
-            classId: true,
-            subject: true,
-            class: { select: { academicYearId: true } },
-          },
-        })
+      ? await getTeacherSubjectScopes(session.user.id, academicYearId)
       : [];
 
     const assessments = await prisma.studentAssessment.findMany({
@@ -42,12 +33,12 @@ export async function GET(request: NextRequest) {
         ...(classIds
           ? {
               OR: teacherSubjectScope.map((assignment) => ({
-                academicYearId: assignment.class.academicYearId,
-                ...(assignment.subject?.trim() ? { subject: assignment.subject.trim() } : {}),
+                academicYearId: assignment.academicYearId,
+                subject: assignment.subject,
                 student: {
                   enrollments: {
                     some: {
-                      academicYearId: assignment.class.academicYearId,
+                      academicYearId: assignment.academicYearId,
                       classId: assignment.classId,
                     },
                   },
@@ -70,21 +61,22 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.manage");
     const parsed = assessmentSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "اطلاعات ارزیابی معتبر نیست." }, { status: 400 });
     const data = parsed.data;
 
-    const enrollment = await prisma.studentEnrollment.findUnique({ where: { studentId_academicYearId: { studentId: data.studentId, academicYearId: data.academicYearId } }, select: { id: true } });
-    if (!enrollment) return NextResponse.json({ error: "این دانش‌آموز در سال تحصیلی انتخاب‌شده ثبت نشده است." }, { status: 400 });
-    if (session.user.role === "TEACHER") await assertTeacherCanAccessStudent({ teacherId: session.user.id, studentId: data.studentId, academicYearId: data.academicYearId, subject: data.subject });
+    const { resolveGradeEntryContext } = await import("@/lib/academic/grade-entry");
+    const context = await resolveGradeEntryContext({ studentId: data.studentId, academicYearId: data.academicYearId, classSubjectId: data.classSubjectId, ...(session.user.role === "TEACHER" ? { teacherId: session.user.id } : {}) });
 
-    const assessment = await prisma.studentAssessment.create({ data: { studentId: data.studentId, academicYearId: data.academicYearId, subject: data.subject, type: data.type, title: data.title, assessmentDate: data.assessmentDate ? new Date(data.assessmentDate) : null, score: data.score, teacherId: session.user.id, description: data.description || null } });
+    const assessment = await prisma.studentAssessment.create({ data: { studentId: data.studentId, academicYearId: data.academicYearId, classSubjectId: data.classSubjectId, subject: context.subject.name, type: data.type, title: data.title, assessmentDate: new Date(data.assessmentDate), score: data.score, teacherId: session.user.id, description: data.description || null } });
     return NextResponse.json({ ...assessment, score: assessment.score.toString() });
   } catch (error) {
     console.error("POST /api/admin/assessments error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
     if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز ثبت ارزیابی را ندارید." }, { status: 403 });
     if (error instanceof Error && error.message === "TEACHER_CLASS_FORBIDDEN") return NextResponse.json({ error: "این دانش‌آموز در یکی از کلاس‌های شما نیست." }, { status: 403 });
+    if (error instanceof Error && error.message === "INVALID_GRADE_CONTEXT") return NextResponse.json({ error: "ترکیب سال، کلاس، درس و دانش‌آموز معتبر نیست." }, { status: 400 });
     return NextResponse.json({ error: "ثبت ارزیابی انجام نشد." }, { status: 500 });
   }
 }
@@ -92,6 +84,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.manage");
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return NextResponse.json({ error: "شناسه ارزیابی الزامی است." }, { status: 400 });
     const existing = await prisma.studentAssessment.findUnique({ where: { id }, select: { id: true, studentId: true, academicYearId: true, subject: true } });

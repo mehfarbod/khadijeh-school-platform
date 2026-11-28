@@ -5,7 +5,6 @@ import { getAuthenticatedStudent } from "@/lib/auth/student-session";
 import { getCurrentStudentEnrollment } from "@/lib/student-current-grade";
 import { getPersianGradeName } from "@/lib/persian";
 import StudentPortalShell from "@/components/student/StudentPortalShell";
-import StudentProfileEditForm from "@/components/student/StudentProfileEditForm";
 
 export const metadata = {
   title: "پروفایل دانش‌آموز | دبیرستان شاهد حضرت خدیجه (ص)",
@@ -73,25 +72,25 @@ export default async function StudentProfilePage() {
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-base font-bold text-[#1A2332]">اطلاعات قابل ویرایش</h2>
-          <p className="mt-1 text-xs text-[#667085]">اطلاعات تماس خود را به‌روز نگه دارید.</p>
+          <h2 className="text-base font-bold text-[#1A2332]">اطلاعات تماس</h2>
+          <p className="mt-1 text-xs text-[#667085]">اطلاعات ثبت‌شده در پرونده دانش‌آموزی شما</p>
         </div>
-        <StudentProfileEditForm initialValues={{
-          mobile: student.mobile,
-          fatherMobile: student.fatherMobile,
-          motherMobile: student.motherMobile,
-          address: student.address,
-          landline: student.landline,
-          email: student.email,
-        }} />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <InfoItem label="شماره موبایل دانش‌آموز" value={student.mobile} />
+          <InfoItem label="موبایل پدر" value={student.fatherMobile} />
+          <InfoItem label="موبایل مادر" value={student.motherMobile} />
+          <InfoItem label="تلفن ثابت" value={student.landline} />
+          <InfoItem label="ایمیل" value={student.email} />
+          <InfoItem label="آدرس" value={student.address} />
+        </div>
       </section>
 
       <section className="rounded-2xl border border-[#E7E2DA] bg-[#F7F8F2] p-4">
         <div className="flex items-start gap-3">
           <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-[#194342]" />
           <div>
-            <p className="text-xs font-semibold text-[#344054]">اطلاعات هویتی محافظت شده‌اند</p>
-            <p className="mt-1 text-xs leading-5 text-[#667085]">برای اصلاح کد ملی، نام، تاریخ تولد یا اطلاعات تحصیلی باید با مدرسه هماهنگ شود.</p>
+            <p className="text-xs font-semibold text-[#344054]">اطلاعات پروفایل فقط قابل مشاهده است</p>
+            <p className="mt-1 text-xs leading-5 text-[#667085]">برای درخواست اصلاح اطلاعات هویتی، تحصیلی یا تماس، لطفاً با مدرسه هماهنگ کنید.</p>
           </div>
         </div>
       </section>

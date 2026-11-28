@@ -6,7 +6,7 @@ import { requirePermission, requireRole } from "@/lib/auth/authorization";
 
 const assignmentSchema = z.object({
   teacherId: z.string().trim().min(1, "معلم الزامی است."),
-  subject: z.string().trim().max(100).optional().nullable(),
+  classSubjectId: z.string().trim().min(1, "درس الزامی است."),
 });
 
 type RouteContext = {
@@ -60,10 +60,14 @@ export async function POST(request: NextRequest, context: RouteContext) {
       );
     }
 
-    const subject = parsed.data.subject?.trim() || null;
+    const classSubject = await prisma.classSubject.findFirst({
+      where: { id: parsed.data.classSubjectId, classId, isActive: true, subject: { isActive: true } },
+      select: { id: true, subject: { select: { name: true } } },
+    });
+    if (!classSubject) return NextResponse.json({ error: "درس انتخاب‌شده به این کلاس تعلق ندارد." }, { status: 400 });
 
     const duplicate = await prisma.teacherClassAssignment.findFirst({
-      where: { classId, teacherId: teacher.id, subject },
+      where: { classId, teacherId: teacher.id, classSubjectId: classSubject.id },
       select: { id: true },
     });
 
@@ -79,7 +83,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
         data: {
           classId,
           teacherId: teacher.id,
-          subject,
+          classSubjectId: classSubject.id,
+          subject: classSubject.subject.name,
         },
         include: {
           teacher: {

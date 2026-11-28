@@ -15,8 +15,8 @@ export const metadata = {
 const portalSections = [
   { href: "/portal/grades", title: "نمرات و کارنامه", description: "مشاهده نمرات، میانگین‌ها و ارزیابی‌های ثبت‌شده", icon: GraduationCap },
   { href: "/portal/courses", title: "دوره‌های من", description: "دوره‌های ثبت‌نام‌شده و وضعیت حضور در آن‌ها", icon: BookOpen },
-  { href: "/portal/review-items", title: "موارد نیازمند بررسی", description: "غیبت‌ها، موارد انضباطی و پیگیری‌های مدرسه", icon: ClipboardList },
-  { href: "/portal/profile", title: "پروفایل", description: "مشاهده و ویرایش اطلاعات قابل تغییر", icon: UserRound },
+  { href: "/portal/review-items", title: "کارنمای تربیتی", description: "حضور، غیبت، تأخیر و سوابق انضباطی", icon: ClipboardList },
+  { href: "/portal/profile", title: "پروفایل", description: "مشاهده اطلاعات ثبت‌شده در پرونده دانش‌آموزی", icon: UserRound },
 ];
 
 export default async function StudentPortalPage() {

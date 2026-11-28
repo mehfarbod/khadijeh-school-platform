@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 export const studentReviewItemTypeSchema = z.enum([
+  "ATTENDANCE",
   "ABSENCE",
+  "LATE",
   "DISCIPLINE",
   "GENERAL",
 ]);

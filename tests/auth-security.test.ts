@@ -22,6 +22,11 @@ import {
   invalidateOutstandingAdminRecoveryOtps,
   isCurrentAdminRecoveryPhone,
 } from "../src/lib/auth/admin-recovery-state";
+import {
+  getStudentRecoveryPhone,
+  invalidateOutstandingStudentRecoveryOtps,
+  isCurrentStudentRecoveryPhone,
+} from "../src/lib/auth/student-recovery-state";
 import { seedPermissionCatalog } from "../src/lib/auth/permission-seeding";
 import type { Prisma } from "../src/generated/prisma/client";
 
@@ -170,6 +175,40 @@ test("identity changes invalidate open recovery OTPs and phone matching is norma
   ]) {
     assert.match(read(path), /invalidateOutstandingAdminRecoveryOtps/, path);
   }
+});
+
+test("student recovery OTPs are invalidated and rechecked against current identity", async () => {
+  let updateArguments: unknown;
+  const tx = {
+    studentOtp: {
+      updateMany: async (args: unknown) => {
+        updateArguments = args;
+        return { count: 1 };
+      },
+    },
+  } as unknown as Prisma.TransactionClient;
+
+  const now = new Date("2026-01-01T00:00:00.000Z");
+  await invalidateOutstandingStudentRecoveryOtps(tx, "student-id", now);
+  assert.deepEqual(updateArguments, {
+    where: { studentId: "student-id", consumedAt: null },
+    data: { consumedAt: now },
+  });
+  const contact = {
+    mobile: "\u06F0\u06F9\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9",
+    fatherMobile: "09999999999",
+  };
+  assert.equal(getStudentRecoveryPhone(contact), "09123456789");
+  assert.equal(isCurrentStudentRecoveryPhone("09123456789", contact), true);
+  assert.equal(isCurrentStudentRecoveryPhone("09888888888", contact), false);
+
+  const otpSource = read("src/lib/auth/student-otp.ts");
+  assert.match(otpSource, /isCurrentStudentRecoveryPhone/);
+  assert.match(otpSource, /FOR UPDATE/);
+  assert.match(otpSource, /isolationLevel: "Serializable"/);
+  const studentRoute = read("src/app/api/students/[id]/route.ts");
+  assert.match(studentRoute, /invalidateOutstandingStudentRecoveryOtps/);
+  assert.match(studentRoute, /sessionVersion: \{ increment: 1 \}/);
 });
 
 test("new admin passwords require eight non-whitespace characters", () => {

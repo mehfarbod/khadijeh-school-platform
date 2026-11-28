@@ -196,8 +196,8 @@ export default function TeacherGrades() {
     setError("");
     setSuccess("");
     const numericScore = Number(assessmentScore);
-    if (!yearId || !studentId || !assessmentSubject.trim() || !assessmentTitle.trim() || !Number.isFinite(numericScore) || numericScore < 0 || numericScore > 20) {
-      setError("کلاس، دانش‌آموز، درس، عنوان ارزیابی و نمره بین ۰ تا ۲۰ الزامی است.");
+    if (!yearId || !studentId || !assessmentSubject.trim() || !assessmentTitle.trim() || !assessmentDate || !Number.isFinite(numericScore) || numericScore < 0 || numericScore > 20) {
+      setError("کلاس، دانش‌آموز، درس، عنوان، تاریخ ارزیابی و نمره بین ۰ تا ۲۰ الزامی است.");
       return;
     }
     setAssessmentSaving(true);
@@ -205,11 +205,11 @@ export default function TeacherGrades() {
       const response = await fetch("/api/admin/assessments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, academicYearId: yearId, subject: assessmentSubject.trim(), type: "هفتگی", title: assessmentTitle.trim(), assessmentDate: assessmentDate ? assessmentDate.toDate().toISOString() : null, score: numericScore, description: assessmentDescription || null }),
+        body: JSON.stringify({ studentId, academicYearId: yearId, subject: assessmentSubject.trim(), type: "ماهانه", title: assessmentTitle.trim(), assessmentDate: assessmentDate ? assessmentDate.toDate().toISOString() : null, score: numericScore, description: assessmentDescription || null }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "ثبت ارزیابی انجام نشد.");
-      setSuccess("ارزیابی هفتگی با موفقیت ثبت شد.");
+      setSuccess("ارزیابی ماهانه با موفقیت ثبت شد.");
       setAssessmentTitle("");
       setAssessmentDate(null);
       setAssessmentScore("");
@@ -304,7 +304,7 @@ export default function TeacherGrades() {
           </section>
 
           <section className="rounded-xl border border-border/60 bg-card p-5">
-            <h2 className="mb-4 font-semibold">ثبت ارزیابی هفتگی</h2>
+            <h2 className="mb-4 font-semibold">ثبت ارزیابی ماهانه</h2>
             <div className="grid gap-3">
               <label className="text-sm"><span>درس</span>{assignedSubjects.length > 0 && !hasClassWideAssignment ? <select value={assessmentSubject} onChange={(e) => setAssessmentSubject(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3"><option value="">انتخاب درس</option>{assignedSubjects.map((item) => <option key={item} value={item}>{item}</option>)}</select> : <input value={assessmentSubject} onChange={(e) => setAssessmentSubject(e.target.value)} placeholder={hasClassWideAssignment ? "نام درس را وارد کنید" : "درسی برای این کلاس اختصاص داده نشده است"} disabled={!canChooseSubject} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3" />}</label>
               <label className="text-sm"><span>عنوان ارزیابی</span><input value={assessmentTitle} onChange={(e) => setAssessmentTitle(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3" /></label>

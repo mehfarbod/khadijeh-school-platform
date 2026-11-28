@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -7,6 +6,7 @@ import {
 } from "lucide-react";
 
 import { formatDateShort, toPersianNumber } from "@/lib/persian";
+import IllustrationPlaceholder from "@/components/ui/IllustrationPlaceholder";
 
 export interface EventItem {
   id: string;
@@ -40,16 +40,23 @@ export default function EventCard({ event }: EventCardProps) {
       className="group block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#194342]/40"
     >
       <article className="h-full overflow-hidden rounded-2xl border border-[#E1E8D6] bg-white transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#194342]/20 group-hover:shadow-[0_12px_30px_rgba(25,67,66,0.08)]">
-        {event.coverImage && (
+        {event.coverImage ? (
           <div className="relative aspect-[16/7] overflow-hidden bg-[#F1F5E8]">
-            <Image
+            <img
               src={event.coverImage}
               alt={event.title}
-              fill
-              sizes="(max-width: 768px) 100vw, 50vw"
-              className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
             />
           </div>
+        ) : (
+          <IllustrationPlaceholder
+            variant="event"
+            alt={`جای تصویر رویداد «${event.title}»`}
+            className="aspect-[16/7]"
+          />
         )}
 
         <div className="p-5 sm:p-6">

@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission, requireRole } from "@/lib/auth/authorization";
+import { gradeSchema } from "@/lib/validation/student";
 
 const updateSchema = z.object({
-  grade: z.string().trim().min(1).max(30).optional(),
+  grade: gradeSchema.optional(),
   name: z.string().trim().min(1).max(100).optional(),
   isActive: z.boolean().optional(),
 });

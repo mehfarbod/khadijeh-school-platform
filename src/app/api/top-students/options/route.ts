@@ -6,25 +6,35 @@ export async function GET() {
   try {
     await requirePermission("top_students.manage");
 
-    const academicYear = await prisma.academicYear.findFirst({
-      where: { isCurrent: true },
-      select: {
-        id: true,
-        title: true,
-        classes: {
-          where: { isActive: true },
-          orderBy: [{ grade: "asc" }, { name: "asc" }],
-          select: { id: true, grade: true, name: true },
+    const [academicYears, classes, students] = await Promise.all([
+      prisma.academicYear.findMany({
+        orderBy: { title: "desc" },
+        select: { id: true, title: true, isCurrent: true },
+      }),
+      prisma.class.findMany({
+        where: { isActive: true },
+        orderBy: [{ academicYear: { title: "desc" } }, { grade: "asc" }, { name: "asc" }],
+        select: { id: true, academicYearId: true, grade: true, name: true },
+      }),
+      prisma.student.findMany({
+        where: {
+          isActive: true,
+          enrollments: { some: { classId: { not: null }, class: { is: { isActive: true } } } },
         },
-      },
-    });
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          enrollments: {
+            where: { classId: { not: null }, class: { is: { isActive: true } } },
+            select: { academicYearId: true, grade: true, classId: true },
+          },
+        },
+      }),
+    ]);
 
-    return NextResponse.json({
-      academicYear: academicYear
-        ? { id: academicYear.id, title: academicYear.title }
-        : null,
-      classes: academicYear?.classes ?? [],
-    });
+    return NextResponse.json({ academicYears, classes, students });
   } catch (error) {
     const status =
       error instanceof Error && error.message === "UNAUTHORIZED"

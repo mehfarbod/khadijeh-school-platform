@@ -30,3 +30,6 @@ skills-lock.json
 
 # Dotenv encryption keys
 .env.keys
+
+# Local development media storage
+.local-uploads/
