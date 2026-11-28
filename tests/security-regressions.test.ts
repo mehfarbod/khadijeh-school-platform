@@ -17,13 +17,21 @@ test("grade and assessment APIs enforce effective view and manage permissions", 
 
 test("teacher student listing uses an allowlisted response projection", () => {
   const source = read("src/app/api/students/route.ts");
-  const teacherProjection = source.match(
-    /session\.user\.role === "TEACHER"\s*\?\s*await prisma\.student\.findMany\([\s\S]*?\)\s*: await prisma\.student\.findMany/,
-  );
+  const projectionStart = source.indexOf('const students = session.user.role === "TEACHER"');
+  const projectionEnd = source.indexOf(': await prisma.student.findMany', projectionStart);
+  const teacherProjection = source.slice(projectionStart, projectionEnd);
 
-  assert.ok(teacherProjection, "teacher query must use its own select projection");
-  assert.match(teacherProjection[0], /select:\s*\{[\s\S]*?firstName:\s*true[\s\S]*?lastName:\s*true/);
-  assert.doesNotMatch(teacherProjection[0], /nationalId|fatherMobile|motherMobile|address|fatherNationalId|motherNationalId/);
+  assert.notEqual(projectionStart, -1, "teacher query must use its own select projection");
+  assert.notEqual(projectionEnd, -1, "admin query must follow the teacher projection");
+  assert.match(teacherProjection, /select:\s*\{[\s\S]*?firstName:\s*true[\s\S]*?lastName:\s*true/);
+  assert.doesNotMatch(teacherProjection, /nationalId|fatherMobile|motherMobile|address|fatherNationalId|motherNationalId/);
+  assert.match(source, /await requirePermission\("students\.view"\)/);
+});
+
+test("teacher grade-entry options honor the effective grades.view permission", () => {
+  const source = read("src/app/api/admin/grade-entry/options/route.ts");
+  assert.match(source, /await requirePermission\("grades\.view"\)/);
+  assert.doesNotMatch(source, /role !== "TEACHER"\) await requirePermission/);
 });
 
 test("subject migration preserves duplicate legacy grades without linking conflicting rows", () => {
