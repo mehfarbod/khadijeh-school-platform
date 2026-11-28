@@ -24,7 +24,8 @@ test("teacher student listing uses an allowlisted response projection", () => {
   assert.notEqual(projectionStart, -1, "teacher query must use its own select projection");
   assert.notEqual(projectionEnd, -1, "admin query must follow the teacher projection");
   assert.match(teacherProjection, /select:\s*\{[\s\S]*?firstName:\s*true[\s\S]*?lastName:\s*true/);
-  assert.doesNotMatch(teacherProjection, /nationalId|fatherMobile|motherMobile|address|fatherNationalId|motherNationalId/);
+  const projectionCode = teacherProjection.replace(/\/\/.*$/gm, "");
+  assert.doesNotMatch(projectionCode, /nationalId|fatherMobile|motherMobile|address|fatherNationalId|motherNationalId/);
   assert.match(source, /await requirePermission\("students\.view"\)/);
 });
 
