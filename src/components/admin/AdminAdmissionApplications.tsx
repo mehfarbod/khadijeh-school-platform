@@ -40,6 +40,7 @@ interface AdmissionApplication {
 
   address: string;
   landline: string | null;
+  postalCode: string | null;
   description: string | null;
 
   witnessPoints: Record<string, number> | null;
@@ -564,6 +565,11 @@ export default function AdminAdmissionApplications() {
                     <InfoRow
                       label="تلفن ثابت"
                       value={selectedApplication.landline}
+                    />
+
+                    <InfoRow
+                      label="کد پستی"
+                      value={selectedApplication.postalCode}
                     />
 
                     <InfoRow label="آدرس" value={selectedApplication.address} />

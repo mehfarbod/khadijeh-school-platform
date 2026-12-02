@@ -23,45 +23,23 @@ const updateStudentSchema = studentProfileSchema
 type RouteContext = { params: Promise<{ id: string }> };
 
 async function resolveClassId(options: {
-  classId?: string | null;
-  className?: string | null;
+  classId: string;
   academicYearId: string;
   grade: string;
 }) {
-  if (options.classId) {
-    const classRecord = await prisma.class.findUnique({
-      where: { id: options.classId },
-      select: { id: true, academicYearId: true, grade: true, isActive: true },
-    });
+  const classRecord = await prisma.class.findUnique({
+    where: { id: options.classId },
+    select: { id: true, academicYearId: true, grade: true, academicField: true, name: true, isActive: true },
+  });
 
-    if (!classRecord) throw new Error("CLASS_NOT_FOUND");
-    if (!classRecord.isActive) throw new Error("CLASS_INACTIVE");
-    if (classRecord.academicYearId !== options.academicYearId || classRecord.grade !== options.grade) {
-      throw new Error("CLASS_MISMATCH");
-    }
-
-    return classRecord.id;
+  if (!classRecord) throw new Error("CLASS_NOT_FOUND");
+  if (!classRecord.isActive) throw new Error("CLASS_INACTIVE");
+  if (!classRecord.academicField) throw new Error("CLASS_ACADEMIC_FIELD_REQUIRED");
+  if (classRecord.academicYearId !== options.academicYearId || classRecord.grade !== options.grade) {
+    throw new Error("CLASS_MISMATCH");
   }
 
-  if (options.className?.trim()) {
-    const classRecord = await prisma.class.findUnique({
-      where: {
-        academicYearId_grade_name: {
-          academicYearId: options.academicYearId,
-          grade: options.grade,
-          name: options.className.trim(),
-        },
-      },
-      select: { id: true, isActive: true },
-    });
-
-    if (!classRecord) throw new Error("CLASS_NOT_FOUND");
-    if (!classRecord.isActive) throw new Error("CLASS_INACTIVE");
-
-    return classRecord.id;
-  }
-
-  return null;
+  return classRecord;
 }
 
 export async function PATCH(request: NextRequest, context: RouteContext) {
@@ -76,7 +54,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     if (!result.success) {
       return NextResponse.json(
-        { error: "اطلاعات واردشده معتبر نیست.", details: result.error.flatten().fieldErrors },
+        {
+          error: result.error.issues[0]?.message ?? "اطلاعات واردشده معتبر نیست.",
+          details: result.error.flatten().fieldErrors,
+        },
         { status: 400 },
       );
     }
@@ -158,6 +139,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           ...(data.motherMobile !== undefined && { motherMobile: data.motherMobile || null }),
           ...(data.address !== undefined && { address: data.address || null }),
           ...(data.landline !== undefined && { landline: data.landline || null }),
+          ...(data.postalCode !== undefined && { postalCode: data.postalCode || null }),
           ...(data.description !== undefined && { description: data.description || null }),
           ...(data.isActive !== undefined && { isActive: data.isActive }),
           ...(data.isBirthdayVisible !== undefined && { isBirthdayVisible: data.isBirthdayVisible }),
@@ -214,30 +196,30 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         const grade = data.grade ?? existingEnrollment?.grade ?? currentEnrollment?.grade;
         if (!grade) throw new Error("STUDENT_ENROLLMENT_GRADE_REQUIRED");
 
-        let classId: string | null | undefined = undefined;
+        const selectedClassId = data.classId !== undefined
+          ? data.classId
+          : existingEnrollment?.classId ?? currentEnrollment?.classId;
+        if (!selectedClassId) throw new Error("STUDENT_CLASS_REQUIRED");
 
-        if (data.classId !== undefined || data.className !== undefined) {
-          classId = await resolveClassId({
-            classId: data.classId,
-            className: data.className,
-            academicYearId,
-            grade,
-          });
-        }
+        const classRecord = await resolveClassId({
+          classId: selectedClassId,
+          academicYearId,
+          grade,
+        });
 
         await tx.studentEnrollment.upsert({
           where: { studentId_academicYearId: { studentId: id, academicYearId } },
           update: {
-            ...(data.grade !== undefined && { grade: data.grade }),
-            ...(data.className !== undefined && { className: data.className || null }),
-            ...(classId !== undefined && { classId }),
+            grade: classRecord.grade,
+            className: classRecord.name,
+            classId: classRecord.id,
           },
           create: {
             studentId: id,
             academicYearId,
-            grade,
-            className: data.className ?? existingEnrollment?.className ?? null,
-            classId: classId ?? existingEnrollment?.classId ?? null,
+            grade: classRecord.grade,
+            className: classRecord.name,
+            classId: classRecord.id,
           },
         });
       }
@@ -266,6 +248,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       STUDENT_CLASS_REQUIRED: "برای ثبت یا تغییر ثبت‌نام تحصیلی، انتخاب یک کلاس فعال الزامی است.",
       CLASS_NOT_FOUND: "کلاس انتخاب‌شده یافت نشد. ابتدا کلاس را در مدیریت کلاس‌ها تعریف کنید.",
       CLASS_INACTIVE: "کلاس انتخاب‌شده غیرفعال است.",
+      CLASS_ACADEMIC_FIELD_REQUIRED: "رشته تحصیلی کلاس انتخاب‌شده هنوز تعیین نشده است.",
       CLASS_MISMATCH: "کلاس انتخاب‌شده با سال تحصیلی یا پایه دانش‌آموز سازگار نیست.",
     };
 

@@ -1,5 +1,6 @@
 
 import type { Metadata } from "next";
+import { Toaster } from "sonner";
 import "@/index.css";
 
 export const metadata: Metadata = {
@@ -28,7 +29,10 @@ export default function RootLayout({
         />
       </head>
 
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster position="top-center" richColors />
+      </body>
     </html>
   );
 }

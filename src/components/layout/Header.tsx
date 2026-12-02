@@ -27,21 +27,19 @@ const programLinks = [
     href: "/programs/calendar",
   },
   {
-    label: "آموزش خانواده",
-    href: "/programs/family-counseling",
-  },
-  {
-    label: "انجمن اولیا و مربیان",
-    href: "/programs/parents-meetings",
-  },
-  {
-    label: "شورای دانش‌آموزی",
-    href: "/programs/student-council",
-  },
-  {
     label: "گروه‌های علمی",
     href: "/scientific-groups",
   },
+  {
+    label: "ویدئوهای آموزشی",
+    href: "/videos",
+  },
+];
+
+const schoolGroupLinks = [
+  { label: "آموزش خانواده", href: "/programs/family-counseling" },
+  { label: "انجمن اولیا و مربیان", href: "/programs/parents-meetings" },
+  { label: "شورای دانش‌آموزی", href: "/programs/student-council" },
 ];
 
 const courseLinks = [
@@ -58,44 +56,6 @@ const courseLinks = [
 const recognitionLinks = [
   { label: "دانش‌آموزان ممتاز", href: "/outstanding-students" },
   { label: "فارغ‌التحصیلان", href: "/graduates" },
-];
-
-const videoLinks = [
-  {
-    label: "پایه دهم",
-    href: "/videos?grade=grade-10",
-  },
-  {
-    label: "پایه یازدهم",
-    href: "/videos?grade=grade-11",
-  },
-  {
-    label: "پایه دوازدهم",
-    href: "/videos?grade=grade-12",
-  },
-  {
-    label: "مشاهده همه ویدیوها",
-    href: "/videos",
-  },
-];
-
-const galleryLinks = [
-  {
-    label: "همه تصاویر",
-    href: "/gallery",
-  },
-  {
-    label: "فعالیت‌های مدرسه",
-    href: "/gallery?category=school-activities",
-  },
-  {
-    label: "مراسم و مناسبت‌ها",
-    href: "/gallery?category=events",
-  },
-  {
-    label: "اردوها و بازدیدها",
-    href: "/gallery?category=trips",
-  },
 ];
 
 function getLinkPath(href: string) {
@@ -491,9 +451,6 @@ function HeaderContent() {
             کلاس‌ها
           </Link>
 
-          <DesktopDropdown label="افتخارات" href="/outstanding-students" links={recognitionLinks} pathname={currentPathname} searchParams={currentSearchParams} />
-
-          {/* برنامه‌های آموزشی */}
           <DesktopDropdown
             label="آموزش"
             href="/programs"
@@ -502,23 +459,17 @@ function HeaderContent() {
             searchParams={currentSearchParams}
           />
 
-          {/* ویدیوهای آموزشی */}
           <DesktopDropdown
-            label="ویدیوهای آموزشی"
-            href="/videos"
-            links={videoLinks}
+            label="گروه‌های مدرسه"
+            href="/programs/family-counseling"
+            links={schoolGroupLinks}
             pathname={currentPathname}
             searchParams={currentSearchParams}
           />
 
-          {/* گالری */}
-          <DesktopDropdown
-            label="گالری"
-            href="/gallery"
-            links={galleryLinks}
-            pathname={currentPathname}
-            searchParams={currentSearchParams}
-          />
+          <DesktopDropdown label="افتخارات" href="/outstanding-students" links={recognitionLinks} pathname={currentPathname} searchParams={currentSearchParams} />
+
+          <Link href="/gallery" className={cn("whitespace-nowrap text-sm font-medium transition-colors", isActive("/gallery") ? "text-[#B86F5B]" : "text-[#194342] hover:text-[#B86F5B]")}>گالری</Link>
 
           {/* درباره ما */}
           <Link
@@ -702,34 +653,6 @@ function HeaderContent() {
           aria-label="ناوبری موبایل"
         >
           <div className="flex flex-col gap-1">
-            {/* جست‌وجو */}
-            <div className="mb-2 flex items-center gap-2 border-b border-[#E1E8D6] pb-3">
-              <Search
-                className="h-4 w-4 shrink-0 text-[#194342]"
-                strokeWidth={1.8}
-              />
-
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="جست‌وجو در مطالب سایت..."
-                aria-label="جست‌وجو در سایت"
-                dir="rtl"
-                className="h-9 min-w-0 flex-1 bg-transparent text-sm text-[#1F2933] outline-none placeholder:text-[#98A2B3]"
-              />
-
-              <button
-                type="button"
-                onClick={submitSearch}
-                aria-label="جست‌وجو"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#194342] text-white transition-colors hover:bg-[#3F5D3E]"
-              >
-                <Search className="h-4 w-4" strokeWidth={1.8} />
-              </button>
-            </div>
-
             {/* صفحه اصلی */}
             <Link
               href="/"
@@ -765,9 +688,6 @@ function HeaderContent() {
               کلاس‌ها
             </Link>
 
-            <MobileDropdown label="افتخارات" href="/outstanding-students" links={recognitionLinks} pathname={currentPathname} searchParams={currentSearchParams} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} setMobileMenuOpen={setMobileMenuOpen} />
-
-            {/* برنامه‌های آموزشی */}
             <MobileDropdown
               label="آموزش"
               href="/programs"
@@ -779,11 +699,10 @@ function HeaderContent() {
               setMobileMenuOpen={setMobileMenuOpen}
             />
 
-            {/* ویدیوهای آموزشی */}
             <MobileDropdown
-              label="ویدیوهای آموزشی"
-              href="/videos"
-              links={videoLinks}
+              label="گروه‌های مدرسه"
+              href="/programs/family-counseling"
+              links={schoolGroupLinks}
               pathname={currentPathname}
               searchParams={currentSearchParams}
               openDropdown={openDropdown}
@@ -791,17 +710,9 @@ function HeaderContent() {
               setMobileMenuOpen={setMobileMenuOpen}
             />
 
-            {/* گالری */}
-            <MobileDropdown
-              label="گالری"
-              href="/gallery"
-              links={galleryLinks}
-              pathname={currentPathname}
-              searchParams={currentSearchParams}
-              openDropdown={openDropdown}
-              setOpenDropdown={setOpenDropdown}
-              setMobileMenuOpen={setMobileMenuOpen}
-            />
+            <MobileDropdown label="افتخارات" href="/outstanding-students" links={recognitionLinks} pathname={currentPathname} searchParams={currentSearchParams} openDropdown={openDropdown} setOpenDropdown={setOpenDropdown} setMobileMenuOpen={setMobileMenuOpen} />
+
+            <Link href="/gallery" onClick={closeMobileMenu} className={cn("py-2.5 text-sm font-medium transition-colors", isActive("/gallery") ? "text-[#B86F5B]" : "text-[#194342]")}>گالری</Link>
 
             {/* درباره ما */}
             <Link
@@ -826,6 +737,12 @@ function HeaderContent() {
             >
               تماس با ما
             </Link>
+
+            <div className="my-2 flex items-center gap-2 border-y border-[#E1E8D6] py-3">
+              <Search className="h-4 w-4 shrink-0 text-[#194342]" strokeWidth={1.8} />
+              <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} onKeyDown={handleSearchKeyDown} placeholder="جست‌وجو در مطالب سایت..." aria-label="جست‌وجو در سایت" dir="rtl" className="h-9 min-w-0 flex-1 bg-transparent text-sm text-[#1F2933] outline-none placeholder:text-[#98A2B3]" />
+              <button type="button" onClick={submitSearch} aria-label="جست‌وجو" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#194342] text-white transition-colors hover:bg-[#3F5D3E]"><Search className="h-4 w-4" strokeWidth={1.8} /></button>
+            </div>
 
             {/* Mobile Actions */}
             <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[#E1E8D6] pt-4">

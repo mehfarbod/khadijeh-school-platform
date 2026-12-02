@@ -1,26 +1,27 @@
 "use client";
 
 import AdminLayout from "@/components/admin/AdminLayout";
+import SchoolGroupPublicationsManager from "@/components/admin/SchoolGroupPublicationsManager";
 import DatePicker from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
+import { useSearchParams } from "next/navigation";
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 
-type Tab = "weekly" | "exams" | "calendar" | "parents-meetings" | "family-counseling";
+type Tab = "weekly" | "exams" | "calendar" | "parents-meetings" | "family-counseling" | "student-council";
 const tabs: Array<[Tab, string]> = [
   ["weekly", "برنامه هفتگی"],
   ["exams", "برنامه امتحانات"],
   ["calendar", "تقویم اجرایی"],
   ["parents-meetings", "انجمن اولیا و مربیان"],
   ["family-counseling", "آموزش خانواده"],
+  ["student-council", "شورای دانش‌آموزی"],
 ];
 
 type WeeklyEntry = { className: string; day: string; startTime: string; endTime: string; subject: string; teacher: string };
 type ExamEntry = { subject: string; date: string; time: string; grade: string; className: string };
 type EventItem = { id: string; title: string; date: string; eventType: string; description: string; isActive: boolean };
-type Meeting = { id: string; title: string; date: string; time: string | null; topic: string; audience: string | null; description: string; location: string | null; isActive: boolean };
-type Session = { id: string; title: string; date: string; time: string | null; counselor: string; topic: string; audience: string | null; description: string; location: string | null; isActive: boolean };
 
 const emptyWeekly = (): WeeklyEntry => ({ className: "", day: "شنبه", startTime: "", endTime: "", subject: "", teacher: "" });
 const emptyExam = (): ExamEntry => ({ subject: "", date: "", time: "", grade: "", className: "" });
@@ -64,6 +65,7 @@ function JalaliDateField({
 }
 
 export default function AdminProgramsPage() {
+  const searchParams = useSearchParams();
   const [tab, setTab] = useState<Tab>("weekly");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,20 +76,12 @@ export default function AdminProgramsPage() {
   const [examImage, setExamImage] = useState("");
   const [examActive, setExamActive] = useState(true);
   const [events, setEvents] = useState<EventItem[]>([]);
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [sessions, setSessions] = useState<Session[]>([]);
 
   const notify = (text: string) => { setMessage(text); window.setTimeout(() => setMessage(""), 3500); };
 
   async function loadList() {
-    const [c, p, f] = await Promise.all([
-      fetch("/api/programs/calendar?activeOnly=false", { cache: "no-store" }),
-      fetch("/api/programs/parents-meetings?activeOnly=false", { cache: "no-store" }),
-      fetch("/api/programs/family-counseling?activeOnly=false", { cache: "no-store" }),
-    ]);
+    const c = await fetch("/api/programs/calendar?activeOnly=false", { cache: "no-store" });
     if (c.ok) setEvents((await c.json()).events ?? []);
-    if (p.ok) setMeetings((await p.json()).meetings ?? []);
-    if (f.ok) setSessions((await f.json()).sessions ?? []);
   }
 
   async function loadSchedules() {
@@ -110,6 +104,11 @@ export default function AdminProgramsPage() {
   }
 
   useEffect(() => { loadSchedules().catch(() => notify("دریافت برنامه‌ها ناموفق بود.")); loadList().catch(() => notify("دریافت اطلاعات ناموفق بود.")); }, []);
+
+  useEffect(() => {
+    const requested = searchParams?.get("tab");
+    if (requested && tabs.some(([value]) => value === requested)) setTab(requested as Tab);
+  }, [searchParams]);
 
   async function saveJson(url: string, body: unknown) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -166,12 +165,6 @@ export default function AdminProgramsPage() {
     try { setter(await uploadImage(file)); notify("تصویر با موفقیت بارگذاری شد."); }
     catch (err) { notify(err instanceof Error ? err.message : "بارگذاری ناموفق بود."); }
     finally { setBusy(false); e.target.value = ""; }
-  }
-
-  async function submitSimple(url: string, body: unknown, after: () => Promise<void>) {
-    setBusy(true);
-    try { await saveJson(url, body); await after(); notify("اطلاعات با موفقیت ذخیره شد."); }
-    catch (e) { notify(e instanceof Error ? e.message : "خطا"); } finally { setBusy(false); }
   }
 
   return (
@@ -239,8 +232,9 @@ export default function AdminProgramsPage() {
       </form>}
 
       {tab === "calendar" && <SimpleManager title="تقویم اجرایی" items={events} fields={[["title","عنوان"],["date","تاریخ"],["eventType","نوع رویداد"],["description","توضیحات"]]} createUrl="/api/programs/calendar" onRefresh={loadList} dateField="date" />}
-      {tab === "parents-meetings" && <SimpleManager title="جلسات انجمن اولیا و مربیان" items={meetings} fields={[["title","عنوان"],["date","تاریخ"],["time","ساعت"],["topic","موضوع"],["audience","مخاطبان"],["description","توضیحات"],["location","مکان"]]} createUrl="/api/programs/parents-meetings" onRefresh={loadList} dateField="date" />}
-      {tab === "family-counseling" && <SimpleManager title="آموزش خانواده" items={sessions} fields={[["title","عنوان"],["date","تاریخ"],["time","ساعت"],["counselor","مشاور"],["topic","موضوع"],["audience","مخاطبان"],["description","توضیحات"],["location","مکان"]]} createUrl="/api/programs/family-counseling" onRefresh={loadList} dateField="date" />}
+      {tab === "parents-meetings" && <SchoolGroupPublicationsManager groupType="parents-meetings" label="انجمن اولیا و مربیان" />}
+      {tab === "family-counseling" && <SchoolGroupPublicationsManager groupType="family-counseling" label="آموزش خانواده" />}
+      {tab === "student-council" && <SchoolGroupPublicationsManager groupType="student-council" label="شورای دانش‌آموزی" />}
       </div>
     </AdminLayout>
   );

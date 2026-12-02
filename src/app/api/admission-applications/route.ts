@@ -9,6 +9,7 @@ import {
   iranianNationalIdSchema,
   iranianMobileSchema,
   optionalNationalIdSchema,
+  optionalIranianPostalCodeSchema,
   gradeSchema,
   jalaliBirthdaySchema,
 } from "@/lib/validation/student";
@@ -38,6 +39,7 @@ const admissionApplicationSchema = z.object({
 
   address: z.string().trim().min(1, "آدرس الزامی است.").max(1000, "آدرس بیش از حد طولانی است."),
   landline: z.string().trim().max(30, "شماره تلفن ثابت بیش از حد طولانی است.").optional().nullable(),
+  postalCode: optionalIranianPostalCodeSchema,
   description: z.string().trim().max(2000, "توضیحات بیش از حد طولانی است.").optional().nullable(),
 
   witnessPoints: z.record(z.string(), z.number().finite().min(0).max(100000)).optional().default({}),
@@ -59,7 +61,7 @@ export async function POST(request: NextRequest) {
 
     if (!result.success) {
       return NextResponse.json(
-        { error: "اطلاعات واردشده معتبر نیست.", details: result.error.flatten().fieldErrors },
+        { error: result.error.issues[0]?.message ?? "اطلاعات واردشده معتبر نیست.", details: result.error.flatten().fieldErrors },
         { status: 400 },
       );
     }
@@ -83,6 +85,21 @@ export async function POST(request: NextRequest) {
 
     if (existingStudent) {
       return NextResponse.json({ error: "این کد ملی قبلاً در سیستم مدرسه ثبت شده است." }, { status: 409 });
+    }
+
+    const existingApplication = await prisma.admissionApplication.findFirst({
+      where: {
+        nationalId: data.nationalId,
+        academicYearId: academicYear.id,
+      },
+      select: { id: true },
+    });
+
+    if (existingApplication) {
+      return NextResponse.json(
+        { error: "برای این کد ملی در سال تحصیلی جاری قبلاً درخواست پیش‌ثبت‌نام ثبت شده است." },
+        { status: 409 },
+      );
     }
 
     const application = await prisma.admissionApplication.create({
@@ -111,6 +128,7 @@ export async function POST(request: NextRequest) {
 
         address: data.address,
         landline: data.landline || null,
+        postalCode: data.postalCode || null,
         description: data.description || null,
         witnessPoints: data.witnessPoints,
         witnessTotalScore: data.witnessTotalScore,

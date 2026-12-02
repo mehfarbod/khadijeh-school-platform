@@ -21,6 +21,22 @@ test("student profile accepts all supported educational and behavioral record ca
   assert.equal(studentReviewItemSchema.safeParse({ ...baseRecord, type: "UNKNOWN" }).success, false);
 });
 
+test("educational and behavioral record title is optional and normalized safely", () => {
+  for (const title of ["", "   ", null, undefined]) {
+    const result = studentReviewItemSchema.safeParse({ ...baseRecord, type: "GENERAL", title });
+    assert.equal(result.success, true, String(title));
+    if (result.success) assert.equal(result.data.title, "");
+  }
+
+  const admin = read("src/components/admin/AdminStudentReviewItems.tsx");
+  const portal = read("src/app/portal/review-items/page.tsx");
+  assert.doesNotMatch(admin, /!form\.title\.trim\(\)/);
+  assert.match(admin, /title: form\.title\.trim\(\) \|\| null/);
+  assert.match(admin, /عنوان \(اختیاری\)/);
+  assert.match(admin, /بدون عنوان/);
+  assert.match(portal, /item\.title \|\| typeLabels/);
+});
+
 test("staff management routes retain role and permission enforcement", () => {
   for (const path of [
     "src/app/api/admin/student-review-items/route.ts",

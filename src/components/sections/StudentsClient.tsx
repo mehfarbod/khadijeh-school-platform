@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Users, GraduationCap } from "lucide-react";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 
 interface Student {
   id: string;
@@ -42,18 +43,28 @@ export default function StudentsClient() {
   return (
     <div className="py-12 md:py-16">
       <div className="mx-auto max-w-6xl px-4 lg:px-8">
-        <div className="mb-10">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose">
-            دانش‌آموزان
-          </p>
+        <div className="mb-10 flex items-center gap-5">
+          <SchoolEntityAvatar
+            variant="student"
+            alt="تصویر دانش‌آموزان مدرسه"
+            priority
+            sizes="(max-width: 640px) 80px, 96px"
+            className="h-20 w-20 sm:h-24 sm:w-24"
+          />
 
-          <h1 className="mb-2 text-2xl font-bold text-foreground md:text-3xl">
-            دانش‌آموزان مدرسه
-          </h1>
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose">
+              دانش‌آموزان
+            </p>
 
-          <p className="text-sm text-muted-foreground">
-            معرفی دانش‌آموزان فعال و موفق مدرسه
-          </p>
+            <h1 className="mb-2 text-2xl font-bold text-foreground md:text-3xl">
+              دانش‌آموزان مدرسه
+            </h1>
+
+            <p className="text-sm text-muted-foreground">
+              معرفی دانش‌آموزان فعال و موفق مدرسه
+            </p>
+          </div>
         </div>
 
         {!students ? (
@@ -104,11 +115,11 @@ export default function StudentsClient() {
                         key={student.id}
                         className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-4 transition-all hover:border-border hover:shadow-sm"
                       >
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/5">
-                          <span className="text-sm font-bold text-primary">
-                            {student.firstName[0]}
-                          </span>
-                        </div>
+                        <SchoolEntityAvatar
+                          variant="student"
+                          alt={`تصویر ${student.firstName} ${student.lastName}`}
+                          className="h-10 w-10"
+                        />
 
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-foreground">

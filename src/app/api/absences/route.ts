@@ -1,20 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
-
-const todayKey = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Tehran",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+import { getSchoolDateKey } from "@/lib/school-date";
 
 const absenceSchema = z.object({
   firstName: z.string().trim().min(1, "نام الزامی است.").max(100),
   lastName: z.string().trim().min(1, "نام خانوادگی الزامی است.").max(100),
-  grade: z.string().trim().min(1, "پایه الزامی است.").max(50),
+  grade: z.string().trim().min(1, "نام کلاس الزامی است.").max(50),
 });
 
 export async function GET(request: NextRequest) {
@@ -22,7 +16,7 @@ export async function GET(request: NextRequest) {
   try {
     const activeOnly = new URL(request.url).searchParams.get("activeOnly") !== "false";
     const absences = await prisma.dailyAbsence.findMany({
-      where: activeOnly ? { dateKey: todayKey() } : undefined,
+      where: activeOnly ? { dateKey: getSchoolDateKey() } : undefined,
       orderBy: [{ grade: "asc" }, { lastName: "asc" }, { firstName: "asc" }],
     });
     return NextResponse.json(absences);
@@ -49,9 +43,10 @@ export async function POST(request: NextRequest) {
     }
 
     const absence = await prisma.dailyAbsence.create({
-      data: { ...result.data, dateKey: todayKey() },
+      data: { ...result.data, dateKey: getSchoolDateKey() },
     });
 
+    revalidatePath("/");
     return NextResponse.json(absence, { status: 201 });
   } catch (error) {
     console.error("POST /api/absences error:", error);

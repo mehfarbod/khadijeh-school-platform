@@ -1,0 +1,152 @@
+.icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  overflow: hidden;
+}
+
+.animatedLayer {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.writingPencil,
+.writingStroke,
+.chalkWriting,
+.chalkPiece,
+.calendarCheck,
+.videoPlay,
+.playRing {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.writingStroke,
+.calendarCheck,
+.chalkWriting {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+}
+
+.chalkWriting {
+  transition: opacity 180ms ease, stroke-dashoffset 560ms ease-out;
+}
+
+.chalkPiece {
+  transform: translateX(0);
+  transition: opacity 150ms ease, transform 560ms cubic-bezier(.22, .8, .3, 1);
+}
+
+.notificationBell {
+  transform-box: view-box;
+  transform-origin: 50% 16%;
+}
+
+.schoolDoor {
+  transform-box: fill-box;
+  transform-origin: right center;
+  transition: transform 520ms cubic-bezier(.22, .8, .3, 1);
+}
+
+.card:hover .writingPencil,
+.card:focus-visible .writingPencil {
+  animation: quick-access-pencil-write 640ms cubic-bezier(.22, .8, .3, 1) both;
+}
+
+.card:hover .writingStroke,
+.card:focus-visible .writingStroke {
+  animation: quick-access-writing-stroke 640ms ease-out both;
+}
+
+.card:hover .chalkWriting,
+.card:focus-visible .chalkWriting {
+  opacity: .68;
+  stroke-dashoffset: 0;
+}
+
+.card:hover .chalkPiece,
+.card:focus-visible .chalkPiece {
+  opacity: .85;
+  transform: translateX(8.5px);
+}
+
+.card:hover .notificationBell,
+.card:focus-visible .notificationBell {
+  animation: quick-access-bell-ring 640ms ease-in-out both;
+}
+
+.card:hover .calendarCheck,
+.card:focus-visible .calendarCheck {
+  animation: quick-access-check-draw 560ms ease-out both;
+}
+
+.card:hover .playRing,
+.card:focus-visible .playRing {
+  animation: quick-access-play-ring 520ms ease-out both;
+}
+
+.card:hover .videoPlay,
+.card:focus-visible .videoPlay {
+  animation: quick-access-play-activate 520ms cubic-bezier(.22, .8, .3, 1) both;
+}
+
+.card:hover .schoolDoor,
+.card:focus-visible .schoolDoor {
+  transform: scaleX(.22);
+}
+
+@keyframes quick-access-pencil-write {
+  0% { opacity: 0; transform: translate(2.5px, -2.5px); }
+  18% { opacity: 1; }
+  42% { opacity: 1; transform: translate(0, 0); }
+  64% { opacity: 1; transform: translate(-1.2px, 1.2px); }
+  82% { opacity: 1; transform: translate(.7px, 1.7px); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+
+@keyframes quick-access-writing-stroke {
+  0%, 34% { opacity: 0; stroke-dashoffset: 16; }
+  48% { opacity: .65; }
+  100% { opacity: .65; stroke-dashoffset: 0; }
+}
+
+@keyframes quick-access-bell-ring {
+  0%, 100% { transform: rotate(0); }
+  22% { transform: rotate(-7deg); }
+  46% { transform: rotate(5deg); }
+  68% { transform: rotate(-3deg); }
+  86% { transform: rotate(1.5deg); }
+}
+
+@keyframes quick-access-check-draw {
+  0%, 16% { opacity: 0; stroke-dashoffset: 16; }
+  32% { opacity: 1; }
+  100% { opacity: 1; stroke-dashoffset: 0; }
+}
+
+@keyframes quick-access-play-ring {
+  0% { opacity: 0; transform: scale(.72); }
+  58% { opacity: .65; transform: scale(1); }
+  100% { opacity: .45; transform: scale(1); }
+}
+
+@keyframes quick-access-play-activate {
+  0% { opacity: 0; transform: translateX(-1px) scale(.55); }
+  62% { opacity: 1; transform: translateX(0) scale(1.08); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:hover .animatedLayer,
+  .card:focus-visible .animatedLayer {
+    animation: none;
+    opacity: 0;
+  }
+
+  .notificationBell,
+  .schoolDoor {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}

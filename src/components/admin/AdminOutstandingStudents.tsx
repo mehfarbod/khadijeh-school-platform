@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import { GRADE_LABELS } from "@/lib/persian";
+import { formatAcademicField, type AcademicFieldValue } from "@/lib/academic-fields";
 
 type RecordItem = {
   id: string; studentId: string; academicYearId: string;
@@ -19,7 +21,7 @@ type RecordItem = {
 
 type Options = {
   years: { id: string; title: string; isCurrent: boolean }[];
-  classes: { id: string; grade: string; name: string }[];
+  classes: { id: string; grade: string; academicField: AcademicFieldValue | null; name: string }[];
   students: {
     id: string; firstName: string; lastName: string;
     enrollments: { academicYearId: string; grade: string; classId: string | null }[];
@@ -103,13 +105,13 @@ export default function AdminOutstandingStudents() {
   return <AdminLayout>
     <div className="mb-6 flex items-center justify-between"><div><h1 className="text-xl font-bold">دانش‌آموزان ممتاز</h1><p className="mt-1 text-sm text-muted-foreground">انتخاب ممتازهای نیم‌سال اول و دوم</p></div><Button onClick={openCreate} className="gap-2"><Plus className="h-4 w-4" />افزودن</Button></div>
     <div className="overflow-x-auto rounded-xl border bg-white"><table className="w-full min-w-[650px] text-sm"><thead className="bg-muted/30"><tr>{["دانش‌آموز", "سال تحصیلی", "نیم‌سال", "وضعیت", "عملیات"].map((title) => <th key={title} className="px-4 py-3 text-right">{title}</th>)}</tr></thead><tbody>
-      {items === null ? <tr><td colSpan={5} className="p-10 text-center">در حال دریافت...</td></tr> : items.length === 0 ? <tr><td colSpan={5} className="p-10 text-center text-muted-foreground">موردی ثبت نشده است.</td></tr> : items.map((item) => <tr key={item.id} className="border-t"><td className="px-4 py-3 font-medium">{item.student.firstName} {item.student.lastName}</td><td className="px-4 py-3">{item.academicYear.title}</td><td className="px-4 py-3">{item.semester === "FIRST" ? "اول" : "دوم"}</td><td className="px-4 py-3"><button onClick={() => void toggle(item)} className="rounded-full border px-2.5 py-1 text-xs">{item.isPublished ? "منتشرشده" : "پیش‌نویس"}</button></td><td className="px-4 py-3"><Button variant="ghost" size="icon" onClick={() => { setEditing(item.id); setYear(item.academicYearId); setStudent(item.studentId); setSemester(item.semester); setPublished(item.isPublished); setOpen(true); }}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" onClick={() => void remove(item.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button></td></tr>)}
+      {items === null ? <tr><td colSpan={5} className="p-10 text-center">در حال دریافت...</td></tr> : items.length === 0 ? <tr><td colSpan={5} className="p-10 text-center text-muted-foreground">موردی ثبت نشده است.</td></tr> : items.map((item) => <tr key={item.id} className="border-t"><td className="px-4 py-3 font-medium"><div className="flex items-center gap-3"><SchoolEntityAvatar variant="student" alt={`تصویر دانش‌آموز ممتاز ${item.student.firstName} ${item.student.lastName}`} className="h-9 w-9" /><span>{item.student.firstName} {item.student.lastName}</span></div></td><td className="px-4 py-3">{item.academicYear.title}</td><td className="px-4 py-3">{item.semester === "FIRST" ? "اول" : "دوم"}</td><td className="px-4 py-3"><button onClick={() => void toggle(item)} className="rounded-full border px-2.5 py-1 text-xs">{item.isPublished ? "منتشرشده" : "پیش‌نویس"}</button></td><td className="px-4 py-3"><Button variant="ghost" size="icon" onClick={() => { setEditing(item.id); setYear(item.academicYearId); setStudent(item.studentId); setSemester(item.semester); setPublished(item.isPublished); setOpen(true); }}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" onClick={() => void remove(item.id)} className="text-destructive"><Trash2 className="h-4 w-4" /></Button></td></tr>)}
     </tbody></table></div>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-w-2xl"><DialogHeader><DialogTitle>{editing ? "ویرایش انتخاب" : "افزودن دانش‌آموز ممتاز"}</DialogTitle></DialogHeader><div className="space-y-4">
       <div><Label>سال تحصیلی</Label><select value={year} disabled className="mt-1 h-10 w-full rounded-md border bg-muted/30 px-3">{options.years.map((item) => <option key={item.id} value={item.id}>{item.title} — جاری</option>)}</select></div>
       {!editing && <div className="grid gap-4 sm:grid-cols-2">
         <div><Label>پایه</Label><select value={grade} onChange={(event) => { setGrade(event.target.value); setClassId(""); setStudent(""); }} className="mt-1 h-10 w-full rounded-md border px-3"><option value="">انتخاب پایه</option>{gradeOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></div>
-        <div><Label>کلاس</Label><select value={classId} disabled={!grade} onChange={(event) => { setClassId(event.target.value); setStudent(""); }} className="mt-1 h-10 w-full rounded-md border px-3 disabled:opacity-60"><option value="">{grade ? "انتخاب کلاس" : "ابتدا پایه را انتخاب کنید"}</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+        <div><Label>کلاس</Label><select value={classId} disabled={!grade} onChange={(event) => { setClassId(event.target.value); setStudent(""); }} className="mt-1 h-10 w-full rounded-md border px-3 disabled:opacity-60"><option value="">{grade ? "انتخاب کلاس" : "ابتدا پایه را انتخاب کنید"}</option>{classes.map((item) => <option key={item.id} value={item.id} disabled={!item.academicField}>{formatAcademicField(item.academicField)} — {item.name}</option>)}</select></div>
         <div className="sm:col-span-2"><Label>جست‌وجوی نام</Label><div className="relative mt-1"><Search className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} disabled={!classId} className="pr-9" placeholder="نام یا نام خانوادگی" /></div></div>
         <div className="sm:col-span-2"><Label>دانش‌آموز</Label><select value={student} disabled={!classId} onChange={(event) => setStudent(event.target.value)} className="mt-1 h-10 w-full rounded-md border px-3 disabled:opacity-60"><option value="">انتخاب دانش‌آموز ({students.length} نتیجه)</option>{students.map((item) => <option key={item.id} value={item.id}>{item.firstName} {item.lastName}</option>)}</select></div>
       </div>}

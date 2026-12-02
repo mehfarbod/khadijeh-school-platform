@@ -7,6 +7,7 @@ import { getAuthenticatedStudent } from "@/lib/auth/student-session";
 import { getCurrentStudentEnrollment } from "@/lib/student-current-grade";
 import { formatPersianGrade } from "@/lib/persian";
 import StudentPortalShell from "@/components/student/StudentPortalShell";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 
 export const metadata = {
   title: "پرتال دانش‌آموز | دبیرستان شاهد حضرت خدیجه (ص)",
@@ -40,13 +41,16 @@ export default async function StudentPortalPage() {
           <div className="h-1.5 bg-[#194342]" />
           <div className="px-5 py-6 sm:px-7 sm:py-7">
             <div className="flex flex-wrap items-start justify-between gap-5">
-              <div>
-                <p className="text-xs font-medium text-[#98A2B3]">پرتال دانش‌آموز</p>
-                <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1A2332]">سلام {student.firstName} {student.lastName}</h1>
-                <p className="mt-2 text-sm text-[#667085]">
-                  {formatPersianGrade(enrollment?.grade) ?? "اطلاعات تحصیلی"}
-                  {enrollment?.className ? ` · کلاس ${enrollment.className}` : ""}
-                </p>
+              <div className="flex items-center gap-4">
+                <SchoolEntityAvatar variant="student" alt={`تصویر ${student.firstName} ${student.lastName}`} className="h-14 w-14 ring-[#DBE7C1]" />
+                <div>
+                  <p className="text-xs font-medium text-[#98A2B3]">پرتال دانش‌آموز</p>
+                  <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1A2332]">سلام {student.firstName} {student.lastName}</h1>
+                  <p className="mt-2 text-sm text-[#667085]">
+                    {formatPersianGrade(enrollment?.grade) ?? "اطلاعات تحصیلی"}
+                    {enrollment?.className ? ` · کلاس ${enrollment.className}` : ""}
+                  </p>
+                </div>
               </div>
               <Link href="/portal/profile" className="inline-flex h-11 items-center gap-2 rounded-lg border border-[#D5DECB] bg-[#FCFDF9] px-4 text-xs font-semibold text-[#194342] transition-colors hover:bg-[#F1F5E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#194342] focus-visible:ring-offset-2">
                 <UserRound className="h-4 w-4" />

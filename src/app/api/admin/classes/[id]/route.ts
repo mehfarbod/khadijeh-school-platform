@@ -3,9 +3,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import { gradeSchema } from "@/lib/validation/student";
+import { ACADEMIC_FIELD_VALUES } from "@/lib/academic-fields";
 
 const updateSchema = z.object({
   grade: gradeSchema.optional(),
+  academicField: z.enum(ACADEMIC_FIELD_VALUES, {
+    message: "رشته تحصیلی باید ریاضی، تجربی یا انسانی باشد.",
+  }).optional(),
   name: z.string().trim().min(1).max(100).optional(),
   isActive: z.boolean().optional(),
 });
@@ -17,7 +21,6 @@ type RouteContext = {
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
     await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN"]);
-    await requirePermission("students.edit");
 
     const { id } = await context.params;
     const parsed = updateSchema.safeParse(await request.json());
@@ -29,9 +32,17 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       );
     }
 
+    if (parsed.data.grade !== undefined || parsed.data.academicField !== undefined || parsed.data.name !== undefined) {
+      await requirePermission("students.edit");
+    }
+
+    if (parsed.data.isActive !== undefined) {
+      await requirePermission("students.manage_status");
+    }
+
     const existing = await prisma.class.findUnique({
       where: { id },
-      select: { id: true, academicYearId: true, grade: true, name: true },
+      select: { id: true, academicYearId: true, grade: true, academicField: true, name: true },
     });
 
     if (!existing) {
@@ -39,7 +50,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     const nextGrade = parsed.data.grade ?? existing.grade;
+    const nextAcademicField = parsed.data.academicField ?? existing.academicField;
     const nextName = parsed.data.name ?? existing.name;
+
+    if ((parsed.data.grade !== undefined || parsed.data.academicField !== undefined || parsed.data.name !== undefined) && !nextAcademicField) {
+      return NextResponse.json(
+        { error: "تعیین رشته تحصیلی برای کلاس‌های دبیرستان الزامی است." },
+        { status: 400 },
+      );
+    }
 
     try {
       const updated = await prisma.$transaction(async (tx) => {
@@ -109,7 +128,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     if (error instanceof Error && error.message === "FORBIDDEN") {
-      return NextResponse.json({ error: "شما مجوز ویرایش کلاس را ندارید." }, { status: 403 });
+      return NextResponse.json({ error: "شما مجوز ویرایش یا تغییر وضعیت کلاس را ندارید." }, { status: 403 });
     }
 
     return NextResponse.json({ error: "ویرایش کلاس انجام نشد." }, { status: 500 });

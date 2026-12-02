@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
@@ -26,6 +27,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       data: result.data,
     });
 
+    revalidatePath("/");
     return NextResponse.json(absence);
   } catch (error) {
     console.error("PATCH /api/absences/[id] error:", error);
@@ -42,6 +44,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     await requirePermission("absences.manage");
     const { id } = await context.params;
     await prisma.dailyAbsence.delete({ where: { id } });
+    revalidatePath("/");
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/absences/[id] error:", error);

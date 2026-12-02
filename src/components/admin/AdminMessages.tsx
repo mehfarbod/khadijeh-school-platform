@@ -1,15 +1,17 @@
 "use client";
 
 import AdminLayout from "@/components/admin/AdminLayout";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Trash2, Mail, MailOpen, X } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { canAccessAdminNavigation } from "@/lib/admin-navigation";
 
 interface ContactMessage {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
   email: string | null;
   department: string | null;
   subject: string | null;
@@ -29,32 +31,49 @@ export default function AdminMessages() {
   const [messages, setMessages] = useState<ContactMessage[] | null>(null);
   const [selectedMessage, setSelectedMessage] =
     useState<ContactMessage | null>(null);
+  const { isLoading, user } = useAuth();
+  const canViewMessages = canAccessAdminNavigation(
+    "/admin/messages",
+    user?.role,
+    user?.permissions ?? [],
+  );
+  const canManageMessages = user?.permissions.includes("messages.manage") ?? false;
 
-  const loadMessages = async () => {
+  const loadMessages = useCallback(async () => {
+    if (!canViewMessages) return;
+
     try {
       const response = await fetch("/api/contact-messages");
+      const result = await response.json().catch(() => null) as
+        | ContactMessage[]
+        | { error?: string }
+        | null;
 
       if (!response.ok) {
-        throw new Error("خطا در دریافت پیام‌ها");
+        throw new Error(
+          result && !Array.isArray(result) && result.error
+            ? result.error
+            : "خطا در دریافت پیام‌ها",
+        );
       }
 
-      const data = await response.json();
-      setMessages(data);
+      setMessages(Array.isArray(result) ? result : []);
     } catch (error) {
       console.error(error);
-      toast.error("دریافت پیام‌ها با خطا مواجه شد");
+      toast.error(error instanceof Error ? error.message : "دریافت پیام‌ها با خطا مواجه شد");
       setMessages([]);
     }
-  };
+  }, [canViewMessages]);
 
   useEffect(() => {
-    loadMessages();
-  }, []);
+    if (isLoading || !canViewMessages) return;
+    void loadMessages();
+  }, [canViewMessages, isLoading, loadMessages]);
 
   const handleView = async (message: ContactMessage) => {
     setSelectedMessage(message);
 
-    if (!message.isRead) {
+    if (!message.isRead && canManageMessages) {
       try {
         const response = await fetch(`/api/contact-messages/${message.id}`, {
           method: "PATCH",
@@ -81,6 +100,11 @@ export default function AdminMessages() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!canManageMessages) {
+      toast.error("شما مجوز حذف پیام‌ها را ندارید.");
+      return;
+    }
+
     try {
       const response = await fetch(`/api/contact-messages/${id}`, {
         method: "DELETE",
@@ -98,6 +122,19 @@ export default function AdminMessages() {
       toast.error("حذف پیام انجام نشد");
     }
   };
+
+  if (!isLoading && !canViewMessages) {
+    return (
+      <AdminLayout>
+        <div className="mx-auto max-w-2xl rounded-xl border border-border/60 bg-background p-6 text-center">
+          <h1 className="text-base font-bold text-foreground">دسترسی به پیام‌ها</h1>
+          <p className="mt-2 text-sm leading-7 text-muted-foreground">
+            شما مجوز مشاهده پیام‌های دریافتی را ندارید.
+          </p>
+        </div>
+      </AdminLayout>
+    );
+  }
 
   return (
     <AdminLayout>
@@ -148,7 +185,7 @@ export default function AdminMessages() {
                 >
                   <td className="px-4 py-3 font-medium">{message.name}</td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {message.phone || message.email || "—"}
+                    {message.phone || "ثبت نشده"}
                   </td>
                   <td className="px-4 py-3">
                     {message.department
@@ -174,7 +211,7 @@ export default function AdminMessages() {
                         مشاهده پیام
                       </Button>
 
-                      {!message.isRead && (
+                      {!message.isRead && canManageMessages && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -185,14 +222,14 @@ export default function AdminMessages() {
                         </Button>
                       )}
 
-                      <Button
+                      {canManageMessages && <Button
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-destructive"
                         onClick={() => handleDelete(message.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      </Button>}
                     </div>
                   </td>
                 </tr>
@@ -237,7 +274,7 @@ export default function AdminMessages() {
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">شماره تماس</p>
-                <p className="mt-1 text-sm font-medium">{selectedMessage.phone}</p>
+                <p className="mt-1 text-sm font-medium">{selectedMessage.phone || "ثبت نشده"}</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">مقصد پیام</p>

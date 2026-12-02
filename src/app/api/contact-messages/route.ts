@@ -1,22 +1,17 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth/authorization";
+import { requireMessageDepartmentAccess } from "@/lib/auth/message-permissions";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { NextRequest } from "next/server";
-
-const createContactMessageSchema = z.object({
-  name: z.string().trim().max(150).optional().default(""),
-  phone: z.string().trim().min(1, "شماره تماس الزامی است.").regex(/^09\d{9}$/, "شماره تلفن همراه معتبر نیست."),
-  department: z.enum(["management", "deputy", "education"]),
-  subject: z.string().trim().min(1, "موضوع پیام الزامی است.").max(300),
-  message: z.string().trim().min(1, "متن پیام الزامی است.").max(10000),
-});
+import { createContactMessageSchema } from "@/lib/validation/contact-message";
 
 export async function GET() {
   try {
-    await requirePermission("messages.view");
-    const messages = await prisma.contactMessage.findMany({ orderBy: { createdAt: "desc" } });
+    const { departments, unrestricted } = await requireMessageDepartmentAccess();
+    const messages = await prisma.contactMessage.findMany({
+      where: unrestricted ? undefined : { department: { in: departments } },
+      orderBy: { createdAt: "desc" },
+    });
     return NextResponse.json(messages);
   } catch (error) {
     console.error("GET /api/contact-messages error:", error);
@@ -43,7 +38,7 @@ export async function POST(request: NextRequest) {
     const message = await prisma.contactMessage.create({
       data: {
         name: data.name,
-        phone: data.phone,
+        phone: data.phone ?? null,
         department: data.department,
         subject: data.subject || null,
         message: data.message,

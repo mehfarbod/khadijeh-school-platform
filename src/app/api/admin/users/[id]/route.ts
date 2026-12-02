@@ -11,6 +11,7 @@ import {
   iranianNationalIdSchema,
 } from "@/lib/validation/student";
 import { invalidateOutstandingAdminRecoveryOtps } from "@/lib/auth/admin-recovery-state";
+import { syncUserPermissionOverrides } from "@/lib/auth/user-permission-overrides";
 
 export async function PATCH(
   request: Request,
@@ -21,8 +22,14 @@ export async function PATCH(
     const { id } = await params;
     const parsed = updateAdminAccountSchema.safeParse(await request.json());
     if (!parsed.success) {
+      const flattened = parsed.error.flatten();
       return NextResponse.json(
-        { error: "اطلاعات ویرایش معتبر نیست.", details: parsed.error.flatten().fieldErrors },
+        {
+          error: flattened.formErrors.length > 0
+            ? "اطلاعات ارسالی شامل فیلد نامعتبر است."
+            : "اطلاعات ویرایش معتبر نیست.",
+          details: flattened.fieldErrors,
+        },
         { status: 400 },
       );
     }
@@ -69,7 +76,10 @@ export async function PATCH(
       return NextResponse.json({ error: "اجازه تعیین این نقش را ندارید." }, { status: 403 });
     }
 
-    if (id === session.user.id && (!isActive || role !== target.role || payload.staffId !== undefined)) {
+    const staffConnectionChanged =
+      payload.staffId !== undefined && payload.staffId !== target.staff?.id;
+
+    if (id === session.user.id && (!isActive || role !== target.role || staffConnectionChanged)) {
       return NextResponse.json({ error: "نمی‌توانید نقش، وضعیت یا اتصال حساب فعلی خود را تغییر دهید." }, { status: 400 });
     }
 
@@ -85,7 +95,7 @@ export async function PATCH(
 
     const staffId = payload.staffId;
 
-    if (staffId) {
+    if (staffConnectionChanged && staffId) {
       const staff = await prisma.staff.findUnique({
         where: { id: staffId },
         select: { id: true, userId: true, nationalId: true, phone: true, isActive: true },
@@ -116,7 +126,7 @@ export async function PATCH(
           email,
           role,
           isActive,
-          ...((role !== target.role || isActive !== target.isActive || staffId !== undefined)
+          ...((role !== target.role || isActive !== target.isActive || staffConnectionChanged)
             ? { sessionVersion: { increment: 1 } }
             : {}),
         },
@@ -126,12 +136,12 @@ export async function PATCH(
       const authenticationChanged =
         role !== target.role ||
         isActive !== target.isActive ||
-        staffId !== undefined;
+        staffConnectionChanged;
       if (authenticationChanged) {
         await invalidateOutstandingAdminRecoveryOtps(tx, id);
       }
 
-      if (staffId !== undefined) {
+      if (staffConnectionChanged && staffId !== undefined) {
         await tx.staff.updateMany({
           where: { userId: id },
           data: { userId: null },
@@ -144,42 +154,7 @@ export async function PATCH(
       }
 
       if (permissionsProvided && payload.permissions) {
-        const permissionItems = payload.permissions;
-
-        const keys: string[] = Array.from(new Set(permissionItems.map((item: { key: string; allowed: boolean | null }) => item.key)));
-        const permissions = await tx.permission.findMany({
-          where: { key: { in: keys } },
-          select: { id: true, key: true },
-        });
-
-        if (permissions.length !== keys.length) {
-          throw new Error("INVALID_PERMISSION");
-        }
-
-        await Promise.all(
-          permissionItems.map(async (item: { key: string; allowed: boolean | null }) => {
-            const permission = permissions.find((candidate) => candidate.key === item.key);
-            if (!permission) return;
-
-            if (item.allowed === null) {
-              await tx.userPermission.deleteMany({
-                where: { userId: id, permissionId: permission.id },
-              });
-              return;
-            }
-
-            await tx.userPermission.upsert({
-              where: {
-                userId_permissionId: {
-                  userId: id,
-                  permissionId: permission.id,
-                },
-              },
-              update: { allowed: item.allowed },
-              create: { userId: id, permissionId: permission.id, allowed: item.allowed },
-            });
-          }),
-        );
+        await syncUserPermissionOverrides(tx, id, payload.permissions);
       }
 
       return updated;

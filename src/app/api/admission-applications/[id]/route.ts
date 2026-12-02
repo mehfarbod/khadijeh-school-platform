@@ -177,6 +177,8 @@ export async function PATCH(
 
           landline: application.landline,
 
+          postalCode: application.postalCode || null,
+
           description: application.description,
 
           /*

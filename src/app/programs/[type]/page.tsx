@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Clock3, MapPin, UserRound } from "lucide-reac
 import { notFound } from "next/navigation";
 import Header from "@/components/layout/Header";
 import CoursesFooter from "@/components/courses/CoursesFooter";
+import SchoolGroupPublications from "@/components/programs/SchoolGroupPublications";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -30,12 +31,33 @@ function Info({ icon: Icon, children }: { icon: typeof CalendarDays; children: R
   );
 }
 
-export default async function ProgramDetailPage({ params }: { params: Promise<{ type: string }> }) {
+export default async function ProgramDetailPage({ params, searchParams }: { params: Promise<{ type: string }>; searchParams: Promise<{ page?: string }> }) {
   const { type } = await params;
+  const query = await searchParams;
+  const publicationPage = Math.max(1, Number.parseInt(query.page || "1", 10) || 1);
 
   const program = await prisma.educationalProgram.findFirst({
     where: { type, isActive: true },
   });
+
+  if (!program && (type === "parents-meetings" || type === "family-counseling")) {
+    const title = labels[type];
+    return (
+      <>
+        <Header />
+        <main dir="rtl" className="min-h-screen bg-[#FAF8F3] px-5 py-10 sm:px-6 sm:py-14">
+          <div className="mx-auto max-w-[1100px]">
+            <Link href="/programs" className="inline-flex items-center gap-2 text-xs font-semibold text-[#194342]"><ArrowRight className="h-4 w-4" /> بازگشت به برنامه‌های آموزشی</Link>
+            <article className="mt-6 rounded-[22px] border border-[#DBE7C1] bg-white p-6 shadow-[0_12px_40px_rgba(25,67,66,0.06)] sm:p-9">
+              <h1 className="text-2xl font-bold text-[#194342]">{title}</h1>
+              <div className="mt-7 border-t border-[#EEEAE3] pt-6"><EmptyState text="هنوز محتوای منتشرشده‌ای برای این گروه وجود ندارد." /></div>
+            </article>
+          </div>
+        </main>
+        <CoursesFooter />
+      </>
+    );
+  }
 
   if (!program) notFound();
 
@@ -184,7 +206,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
       orderBy: [{ date: "asc" }, { time: "asc" }],
     });
 
-    content = meetings.length ? (
+    const legacyContent = meetings.length ? (
       <div className="grid gap-4 md:grid-cols-2">
         {meetings.map((meeting) => (
           <article key={meeting.id} className="rounded-2xl border border-[#DBE7C1] bg-white p-5">
@@ -201,7 +223,8 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
           </article>
         ))}
       </div>
-    ) : <EmptyState text="هنوز جلسه‌ای برای انجمن اولیا و مربیان ثبت نشده است." />;
+    ) : null;
+    content = <div className="space-y-5">{program.content && <div className="whitespace-pre-wrap rounded-2xl bg-[#FAF8F5] p-5 text-sm leading-8 text-[#475467]">{program.content}</div>}<SchoolGroupPublications programId={program.id} page={publicationPage} basePath="/programs/parents-meetings" showEmpty={!legacyContent} />{legacyContent}</div>;
   }
 
   if (type === "family-counseling") {
@@ -210,7 +233,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
       orderBy: [{ date: "asc" }, { time: "asc" }],
     });
 
-    content = sessions.length ? (
+    const legacyContent = sessions.length ? (
       <div className="grid gap-4 md:grid-cols-2">
         {sessions.map((session) => (
           <article key={session.id} className="rounded-2xl border border-[#DBE7C1] bg-white p-5">
@@ -228,7 +251,8 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
           </article>
         ))}
       </div>
-    ) : <EmptyState text="هنوز محتوایی برای آموزش خانواده ثبت نشده است." />;
+    ) : null;
+    content = <div className="space-y-5">{program.content && <div className="whitespace-pre-wrap rounded-2xl bg-[#FAF8F5] p-5 text-sm leading-8 text-[#475467]">{program.content}</div>}<SchoolGroupPublications programId={program.id} page={publicationPage} basePath="/programs/family-counseling" showEmpty={!legacyContent} />{legacyContent}</div>;
   }
 
   return (

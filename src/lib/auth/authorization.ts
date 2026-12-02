@@ -115,6 +115,63 @@ export async function hasPermission(
   return Boolean(rolePermission);
 }
 
+export function resolveEffectivePermissionKeys(
+  inherited: readonly string[],
+  overrides: readonly { key: string; allowed: boolean }[],
+) {
+  const effective = new Set(inherited);
+
+  for (const override of overrides) {
+    if (override.allowed) effective.add(override.key);
+    else effective.delete(override.key);
+  }
+
+  return [...effective];
+}
+
+/**
+ * Returns the permission keys currently effective for an authenticated account.
+ * Explicit user overrides take precedence over permissions inherited from the role.
+ */
+export async function getEffectivePermissionKeys(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      role: true,
+      isActive: true,
+      mustChangePassword: true,
+      permissions: {
+        select: {
+          allowed: true,
+          permission: { select: { key: true } },
+        },
+      },
+    },
+  });
+
+  if (!user || !user.isActive || user.mustChangePassword) return [];
+
+  if (user.role === "SUPER_ADMIN") {
+    const permissionCatalog = await prisma.permission.findMany({
+      select: { key: true },
+    });
+    return permissionCatalog.map(({ key }) => key);
+  }
+
+  const inherited = await prisma.rolePermission.findMany({
+    where: { role: user.role },
+    select: { permission: { select: { key: true } } },
+  });
+
+  return resolveEffectivePermissionKeys(
+    inherited.map(({ permission }) => permission.key),
+    user.permissions.map((override) => ({
+      key: override.permission.key,
+      allowed: override.allowed,
+    })),
+  );
+}
+
 export async function requirePermission(permissionKey: string) {
   const session = await getCurrentSession();
 

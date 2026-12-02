@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import {
   requirePermission,
   requireRole,
 } from "@/lib/auth/authorization";
-import { studentReviewItemSchema } from "@/lib/validation/student-review-item";
+import { studentReviewItemWriteSchema } from "@/lib/validation/student-review-item";
 
 export async function GET() {
   try {
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN"]);
     await requirePermission("students.edit");
 
-    const result = studentReviewItemSchema.safeParse(await request.json());
+    const result = studentReviewItemWriteSchema.safeParse(await request.json());
 
     if (!result.success) {
       return NextResponse.json(
@@ -83,6 +84,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    revalidatePath("/");
     return NextResponse.json(item, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {

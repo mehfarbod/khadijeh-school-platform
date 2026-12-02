@@ -35,10 +35,35 @@ export async function GET() {
       prisma.studentEnrollment.count(),
       prisma.staff.count(),
       prisma.staff.count({ where: { user: { isNot: null } } }),
-      prisma.class.count({ where: { subjectAssignments: { none: { isActive: true } } } }),
-      prisma.classSubject.count({ where: { isActive: true, teacherAssignments: { none: {} } } }),
-      prisma.student.count({ where: { enrollments: { none: {} } } }),
-      prisma.staff.count({ where: { user: null } }),
+      prisma.class.findMany({
+        where: { isActive: true, subjectAssignments: { none: { isActive: true } } },
+        select: { id: true, name: true, grade: true },
+        orderBy: [{ grade: "asc" }, { name: "asc" }],
+      }),
+      prisma.classSubject.findMany({
+        where: {
+          isActive: true,
+          class: { isActive: true },
+          subject: { isActive: true },
+          teacherAssignments: { none: {} },
+        },
+        select: {
+          id: true,
+          subject: { select: { name: true } },
+          class: { select: { name: true, academicYear: { select: { title: true } } } },
+        },
+        orderBy: [{ class: { name: "asc" } }, { subject: { name: "asc" } }],
+      }),
+      prisma.student.findMany({
+        where: { isActive: true, enrollments: { none: {} } },
+        select: { id: true, firstName: true, lastName: true },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      }),
+      prisma.staff.findMany({
+        where: { isActive: true, user: null },
+        select: { id: true, firstName: true, lastName: true },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      }),
       prisma.teacherClassAssignment.count(),
       prisma.teacherClassAssignment.count({ where: { classSubjectId: null } }),
       prisma.teacherClassAssignment.count({ where: { classSubjectId: null, OR: [{ subject: null }, { subject: "" }] } }),
@@ -69,8 +94,21 @@ export async function GET() {
         students, enrollments, staff, staffAccounts,
       },
       missing: {
-        classesWithoutSubjects, classSubjectsWithoutTeachers,
-        studentsWithoutEnrollments, staffWithoutAccounts,
+        classesWithoutSubjects: classesWithoutSubjects.length,
+        classSubjectsWithoutTeachers: classSubjectsWithoutTeachers.length,
+        studentsWithoutEnrollments: studentsWithoutEnrollments.length,
+        staffWithoutAccounts: staffWithoutAccounts.length,
+      },
+      missingDetails: {
+        classesWithoutSubjects,
+        classSubjectsWithoutTeachers: classSubjectsWithoutTeachers.map((assignment) => ({
+          id: assignment.id,
+          className: assignment.class.name,
+          subjectName: assignment.subject.name,
+          academicYear: assignment.class.academicYear.title,
+        })),
+        studentsWithoutEnrollments,
+        staffWithoutAccounts,
       },
       legacy: {
         teacherAssignments: legacy(legacyTeacherTotal, legacyTeacherUnlinked, legacyTeacherMissingSubject),

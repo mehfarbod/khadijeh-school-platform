@@ -7,6 +7,7 @@ import DatePicker from "react-multi-date-picker";
 import DateObject from "react-date-object";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
+import { formatAcademicField, type AcademicFieldValue } from "@/lib/academic-fields";
 
 type Year = { id: string; title: string; isCurrent: boolean };
 type Assignment = { id: string; subject: string | null };
@@ -14,6 +15,7 @@ type SchoolClass = {
   id: string;
   academicYearId: string;
   grade: string;
+  academicField: AcademicFieldValue | null;
   name: string;
   teacherAssignments: Assignment[];
 };
@@ -283,7 +285,7 @@ export default function TeacherGrades() {
 
         <div className="grid gap-3 md:grid-cols-3">
           <label className="text-sm"><span>سال تحصیلی</span><select value={yearId} onChange={(e) => setYearId(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3"><option value="">انتخاب کنید</option>{years.map((year) => <option key={year.id} value={year.id}>{year.title}{year.isCurrent ? " (جاری)" : ""}</option>)}</select></label>
-          <label className="text-sm"><span>کلاس من</span><select value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3"><option value="">انتخاب کلاس</option>{classes.map((item) => <option key={item.id} value={item.id}>{gradeLabel(item.grade)} — {item.name}</option>)}</select></label>
+          <label className="text-sm"><span>کلاس من</span><select value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3"><option value="">انتخاب کلاس</option>{classes.map((item) => <option key={item.id} value={item.id}>{gradeLabel(item.grade)} — {formatAcademicField(item.academicField)} — {item.name}</option>)}</select></label>
           <label className="text-sm"><span>دانش‌آموز</span><select value={studentId} onChange={(e) => setStudentId(e.target.value)} disabled={!classId || loading} className="mt-1.5 h-10 w-full rounded-lg border bg-background px-3"><option value="">انتخاب دانش‌آموز</option>{students.map((student) => <option key={student.id} value={student.id}>{student.firstName} {student.lastName}</option>)}</select></label>
         </div>
 

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { requirePermission, requireRole } from "@/lib/auth/authorization";
-import { studentReviewItemSchema } from "@/lib/validation/student-review-item";
+import { studentReviewItemWriteSchema } from "@/lib/validation/student-review-item";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -11,7 +12,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN"]);
     await requirePermission("students.edit");
     const { id } = await context.params;
-    const result = studentReviewItemSchema.safeParse(await request.json());
+    const result = studentReviewItemWriteSchema.safeParse(await request.json());
 
     if (!result.success) {
       return NextResponse.json({ error: "اطلاعات واردشده معتبر نیست." }, { status: 400 });
@@ -43,6 +44,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       },
     });
 
+    revalidatePath("/");
     return NextResponse.json(item);
   } catch (error) {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {
@@ -64,6 +66,7 @@ export async function DELETE(_request: NextRequest, context: Context) {
     await requirePermission("students.edit");
     const { id } = await context.params;
     await prisma.studentReviewItem.delete({ where: { id } });
+    revalidatePath("/");
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof Error && error.message === "UNAUTHORIZED") {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth/authorization";
+import { requirePermission, requireRole } from "@/lib/auth/authorization";
 
 const academicYearSchema = z.object({
   title: z.string().trim().min(1, "عنوان سال تحصیلی الزامی است."),
@@ -13,7 +13,10 @@ const academicYearSchema = z.object({
 
 export async function GET() {
   try {
-    await requirePermission("academic_years.manage");
+    const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    if (session.user.role !== "TEACHER") {
+      await requirePermission("academic_years.manage");
+    }
 
     const academicYears = await prisma.academicYear.findMany({
       orderBy: { title: "desc" },
@@ -21,11 +24,20 @@ export async function GET() {
 
     return NextResponse.json(academicYears);
   } catch (error) {
-    console.error("GET /api/academic-years error:", error);
+    const message = error instanceof Error ? error.message : "";
+    const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 500;
+    if (status === 500) console.error("Academic-year listing failed internally.");
 
     return NextResponse.json(
-      { error: "خطا در دریافت سال‌های تحصیلی." },
-      { status: 500 },
+      {
+        error:
+          status === 401
+            ? "ابتدا وارد حساب کاربری خود شوید."
+            : status === 403
+              ? "شما مجوز مشاهده سال‌های تحصیلی را ندارید."
+              : "خطا در دریافت سال‌های تحصیلی.",
+      },
+      { status },
     );
   }
 }

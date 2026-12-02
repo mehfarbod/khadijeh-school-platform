@@ -16,10 +16,16 @@ import {
   KeyRound,
   Search,
   ShieldCheck,
-  UserRound,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
+import AdminPasswordResetDialog from "@/components/admin/AdminPasswordResetDialog";
+import { formatStaffPosition } from "@/lib/staff-position-labels";
+import {
+  buildAdminAccountProvisionPayload,
+  buildAdminAccountUpdatePayload,
+} from "@/lib/auth/admin-account-payload";
 
 type Permission = {
   key: string;
@@ -58,6 +64,7 @@ type StaffMember = {
 
 type UsersResponse = {
   currentUserId: string;
+  canResetPasswords: boolean;
   canCreate: boolean;
   canEdit: boolean;
   canManagePermissions: boolean;
@@ -90,6 +97,10 @@ export default function AdminUsers() {
   const [isActive, setIsActive] = useState(true);
   const [temporaryPassword, setTemporaryPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordResetTarget, setPasswordResetTarget] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   const loadUsers = async (): Promise<UsersResponse | null> => {
     try {
@@ -182,31 +193,28 @@ export default function AdminUsers() {
 
     setSaving(true);
     try {
-      const payload: {
-        name: string;
-        email: string | null;
-        nationalId: string;
-        role: string;
-        staffId: string;
-        isActive: boolean;
-        permissions?: { key: string; allowed: boolean | null }[];
-        temporaryPassword?: string;
-      } = {
+      const common = {
         name: `${selectedStaff.firstName} ${selectedStaff.lastName}`,
         email: email.trim() || null,
-        nationalId,
         role,
-        staffId: selectedStaff.id,
         isActive,
-        ...(!selectedStaff.user && { temporaryPassword }),
       };
-
-      if (selectedStaff.user && data?.canManagePermissions) {
-        payload.permissions = Object.entries(permissionState).map(([key, allowed]) => ({
-          key,
-          allowed,
-        }));
-      }
+      const payload = selectedStaff.user
+        ? buildAdminAccountUpdatePayload({
+            ...common,
+            ...(data?.canManagePermissions && {
+              permissions: Object.entries(permissionState).map(([key, allowed]) => ({
+                key,
+                allowed,
+              })),
+            }),
+          })
+        : buildAdminAccountProvisionPayload({
+            ...common,
+            nationalId,
+            staffId: selectedStaff.id,
+            temporaryPassword,
+          });
 
       const response = await fetch(
         selectedStaff.user ? `/api/admin/users/${selectedStaff.user.id}` : "/api/admin/users",
@@ -299,16 +307,19 @@ export default function AdminUsers() {
                       <tr key={member.id} className="border-b border-border/30 last:border-0 hover:bg-muted/20">
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#DBE7C1] text-[#194342]">
-                              <UserRound className="h-4 w-4" />
-                            </div>
+                            <SchoolEntityAvatar
+                              variant="staff"
+                              entityId={member.id}
+                              alt={`تصویر ${member.firstName} ${member.lastName}`}
+                              className="h-9 w-9"
+                            />
                             <div>
                               <p className="font-medium">{member.firstName} {member.lastName}</p>
                               <p className="mt-0.5 text-xs text-muted-foreground">{member.category}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-5 py-4">{member.position}</td>
+                        <td className="px-5 py-4">{formatStaffPosition(member.position)}</td>
                         <td className="px-5 py-4">
                           {hasAccess ? (
                             <span className="rounded-full bg-[#F1F5E8] px-2.5 py-1 text-xs text-[#194342]">
@@ -329,12 +340,28 @@ export default function AdminUsers() {
                           ) : <span className="text-xs text-muted-foreground">حسابی ندارد</span>}
                         </td>
                         <td className="px-5 py-4">
-                          {data?.canEdit ? (
-                            <Button variant={hasAccess ? "outline" : "default"} size="sm" className="gap-1.5" onClick={() => openAccess(member)}>
-                              {hasAccess ? <KeyRound className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-                              {hasAccess ? "مدیریت دسترسی" : "فعال‌سازی دسترسی"}
-                            </Button>
-                          ) : <span className="text-xs text-muted-foreground">بدون دسترسی مدیریتی</span>}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {data?.canEdit ? (
+                              <Button variant={hasAccess ? "outline" : "default"} size="sm" className="gap-1.5" onClick={() => openAccess(member)}>
+                                {hasAccess ? <KeyRound className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                                {hasAccess ? "مدیریت دسترسی" : "فعال‌سازی دسترسی"}
+                              </Button>
+                            ) : <span className="text-xs text-muted-foreground">بدون دسترسی مدیریتی</span>}
+                            {hasAccess && data?.canResetPasswords && member.user!.id !== data.currentUserId && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="gap-1.5"
+                                onClick={() => setPasswordResetTarget({
+                                  id: member.user!.id,
+                                  label: `${member.firstName} ${member.lastName}`,
+                                })}
+                              >
+                                <KeyRound className="h-3.5 w-3.5" />
+                                رمز موقت
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -356,10 +383,13 @@ export default function AdminUsers() {
 
           {selectedStaff && (
             <div className="space-y-5 py-2">
-              <div className="rounded-xl bg-[#FAF8F5] p-4">
-                <p className="font-semibold">{selectedStaff.firstName} {selectedStaff.lastName}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{selectedStaff.position} — {selectedStaff.category}</p>
-                <p className="mt-1 text-xs text-muted-foreground">کد ملی ورود: <span dir="ltr">{selectedStaff.nationalId || "ثبت نشده"}</span></p>
+              <div className="flex items-center gap-3 rounded-xl bg-[#FAF8F5] p-4">
+                <SchoolEntityAvatar variant="staff" entityId={selectedStaff.id} alt={`تصویر ${selectedStaff.firstName} ${selectedStaff.lastName}`} className="h-12 w-12" />
+                <div>
+                  <p className="font-semibold">{selectedStaff.firstName} {selectedStaff.lastName}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{formatStaffPosition(selectedStaff.position)} — {selectedStaff.category}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">کد ملی ورود: <span dir="ltr">{selectedStaff.nationalId || "ثبت نشده"}</span></p>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -464,6 +494,12 @@ export default function AdminUsers() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <AdminPasswordResetDialog
+        open={Boolean(passwordResetTarget)}
+        onOpenChange={(open) => !open && setPasswordResetTarget(null)}
+        endpoint={passwordResetTarget ? `/api/admin/users/${passwordResetTarget.id}/reset-password` : null}
+        accountLabel={passwordResetTarget?.label ?? "کاربر"}
+      />
     </AdminLayout>
   );
 }

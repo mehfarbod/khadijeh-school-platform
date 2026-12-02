@@ -153,7 +153,7 @@ export default function NewsList() {
           </h2>
 
           <p className="mt-2 max-w-2xl text-sm leading-7 text-[#667085]">
-            آخرین اخبار، اطلاعیه‌ها و برنامه‌های مدرسه را از اینجا دنبال کنید.
+            آخرین اخبار و برنامه‌های مدرسه را از اینجا دنبال کنید.
           </p>
         </div>
 

@@ -15,11 +15,28 @@ enum UserRole {
   STAFF
 }
 
+enum AcademicField {
+  MATHEMATICS
+  EXPERIMENTAL_SCIENCES
+  HUMANITIES
+}
+
 enum CourseRegistrationStatus {
   PENDING
   APPROVED
   REJECTED
   CANCELLED
+}
+
+enum SchoolGroupPublicationType {
+  MINUTES
+  REPORT
+  INFORMATION
+}
+
+enum SchoolGroupPublicationStatus {
+  DRAFT
+  PUBLISHED
 }
 
 model User {
@@ -76,6 +93,7 @@ model Student {
   // Contact information
   address     String?
   landline    String?
+  postalCode  String?
   description String?
 
   // Optional for future use
@@ -146,6 +164,7 @@ model Staff {
   photo      String?
   phone      String?
   email      String?
+  birthDate  DateTime?
   userId     String?  @unique
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
@@ -157,6 +176,7 @@ model Staff {
 
   @@index([category])
   @@index([isActive])
+  @@index([birthDate])
 }
 
 model AdminPasswordResetOtp {
@@ -522,7 +542,7 @@ model Event {
 model ContactMessage {
   id         String   @id @default(cuid())
   name       String
-  phone      String
+  phone      String?
   email      String?
   department String?
   subject    String?
@@ -608,8 +628,30 @@ model EducationalProgram {
   calendarEvents           EducationalCalendarEvent[]
   parentMeetings           ParentMeeting[]
   familyCounselingSessions FamilyCounselingSession[]
+  publications             SchoolGroupPublication[]
 
   @@index([isActive])
+  @@index([createdAt])
+}
+
+model SchoolGroupPublication {
+  id           String                       @id @default(cuid())
+  programId    String
+  type         SchoolGroupPublicationType
+  title        String
+  heldOn       DateTime?
+  topics       String?
+  decisions    String?
+  content      String
+  status       SchoolGroupPublicationStatus @default(DRAFT)
+  displayOrder Int                          @default(0)
+  createdAt    DateTime                     @default(now())
+  updatedAt    DateTime                     @updatedAt
+
+  program EducationalProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@index([programId, status, displayOrder])
+  @@index([heldOn])
   @@index([createdAt])
 }
 
@@ -797,6 +839,7 @@ model Class {
   id             String   @id @default(cuid())
   academicYearId String
   grade          String
+  academicField  AcademicField?
   name           String
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
@@ -810,6 +853,7 @@ model Class {
   @@unique([academicYearId, grade, name])
   @@index([academicYearId])
   @@index([grade])
+  @@index([academicField])
   @@index([isActive])
 }
 
@@ -918,6 +962,7 @@ model AdmissionApplication {
   // Contact information
   address     String
   landline    String?
+  postalCode  String?
   description String?
 
   // Witness / Shahad scoring
@@ -972,5 +1017,11 @@ model SchoolSettings {
   showBirthdays       Boolean  @default(true)
   showTopStudents     Boolean  @default(true)
   showDailyAbsences   Boolean  @default(true)
+  showScientificGroups Boolean @default(true)
+  showAnnouncements    Boolean @default(true)
+  showCourses          Boolean @default(true)
+  showGraduates        Boolean @default(true)
+  showOutstandingStudents Boolean @default(true)
+  showContact          Boolean @default(true)
   updatedAt           DateTime @updatedAt
 }

@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     const classRecord = await prisma.class.findUnique({
       where: { id: classId },
-      select: { id: true, isActive: true },
+      select: { id: true, academicField: true, isActive: true },
     });
 
     if (!classRecord) {
@@ -39,6 +39,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     if (!classRecord.isActive) {
       return NextResponse.json({ error: "کلاس غیرفعال است." }, { status: 400 });
+    }
+
+    if (!classRecord.academicField) {
+      return NextResponse.json({ error: "ابتدا رشته تحصیلی کلاس را تعیین کنید." }, { status: 400 });
     }
 
     const teacher = await prisma.user.findUnique({

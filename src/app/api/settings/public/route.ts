@@ -26,6 +26,12 @@ export async function GET() {
         showBirthdays: true,
         showTopStudents: true,
         showDailyAbsences: true,
+        showScientificGroups: true,
+        showAnnouncements: true,
+        showCourses: true,
+        showGraduates: true,
+        showOutstandingStudents: true,
+        showContact: true,
       },
     });
 

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Check, ChevronsUpDown, Pencil, Plus, Trash2, Eye, EyeOff, ClipboardList, Search } from "lucide-react";
@@ -113,7 +114,7 @@ export default function AdminStudentReviewItems() {
   const filteredItems = items.filter((item) => {
     const matchesQuery =
       !normalizedQuery ||
-      `${item.student.firstName} ${item.student.lastName} ${item.title}`
+      `${item.student.firstName} ${item.student.lastName} ${item.title ?? ""}`
         .toLocaleLowerCase("fa")
         .includes(normalizedQuery);
     const matchesType = typeFilter === "ALL" || item.type === typeFilter;
@@ -222,7 +223,7 @@ export default function AdminStudentReviewItems() {
     setForm({
       studentId: item.studentId,
       type: item.type,
-      title: item.title,
+      title: item.title ?? "",
       description: item.description ?? "",
       occurredAt: item.occurredAt ? gregorianToJalali(item.occurredAt) : "",
       status: item.status,
@@ -232,8 +233,12 @@ export default function AdminStudentReviewItems() {
   }
 
   async function save() {
-    if (!form.studentId || !form.title.trim()) {
-      toast.error("دانش‌آموز و عنوان الزامی هستند.");
+    if (!form.studentId) {
+      toast.error("انتخاب دانش‌آموز الزامی است.");
+      return;
+    }
+    if (form.type === "ABSENCE" && !form.occurredAt) {
+      toast.error("تاریخ غیبت الزامی است.");
       return;
     }
 
@@ -247,6 +252,7 @@ export default function AdminStudentReviewItems() {
 
     const payload = {
       ...form,
+      title: form.title.trim() || null,
       occurredAt: normalizedOccurredAt,
       description: form.description || null,
     };
@@ -295,7 +301,7 @@ export default function AdminStudentReviewItems() {
         <div>
           <h1 className="text-xl font-bold text-[#1A2332]">سوابق آموزشی و رفتاری</h1>
           <p className="mt-1 text-sm text-[#667085]">
-            ثبت حضور، غیبت، تأخیر و سوابق انضباطی قابل نمایش در پرتال دانش‌آموز.
+            ثبت غیبت، تأخیر و سوابق انضباطی قابل نمایش در پرتال دانش‌آموز.
           </p>
         </div>
         <Button onClick={openCreate} size="sm" className="gap-2 bg-[#194342] hover:bg-[#143736]">
@@ -322,7 +328,6 @@ export default function AdminStudentReviewItems() {
           aria-label="فیلتر نوع مورد"
         >
           <option value="ALL">همه انواع</option>
-          <option value="ATTENDANCE">حضور</option>
           <option value="ABSENCE">غیبت</option>
           <option value="LATE">تأخیر</option>
           <option value="DISCIPLINE">انضباطی</option>
@@ -370,9 +375,9 @@ export default function AdminStudentReviewItems() {
               ) : (
                 filteredItems.map((item) => (
                   <tr key={item.id} className="border-b border-[#EEEAE3] last:border-0">
-                    <td className="px-4 py-3 font-medium">{item.student.firstName} {item.student.lastName}</td>
+                    <td className="px-4 py-3 font-medium"><div className="flex items-center gap-3"><SchoolEntityAvatar variant="student" alt={`تصویر ${item.student.firstName} ${item.student.lastName}`} className="h-9 w-9" /><span>{item.student.firstName} {item.student.lastName}</span></div></td>
                     <td className="px-4 py-3">{typeLabels[item.type]}</td>
-                    <td className="max-w-[280px] px-4 py-3">{item.title}</td>
+                    <td className="max-w-[280px] px-4 py-3">{item.title || <span className="text-[#98A2B3]">بدون عنوان</span>}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-[#667085]">
                       {item.occurredAt
                         ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(item.occurredAt))
@@ -384,9 +389,9 @@ export default function AdminStudentReviewItems() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(item)}>
+                        {item.type !== "ATTENDANCE" && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(item)}>
                           <Pencil className="h-3.5 w-3.5" />
-                        </Button>
+                        </Button>}
                         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteId(item.id)}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -484,6 +489,7 @@ export default function AdminStudentReviewItems() {
                           }}
                         >
                           <Check className={cn("h-4 w-4", form.studentId === student.id ? "opacity-100" : "opacity-0")} />
+                          <SchoolEntityAvatar variant="student" alt={`تصویر ${student.firstName} ${student.lastName}`} className="h-8 w-8" />
                           {student.firstName} {student.lastName}
                         </CommandItem>
                       ))}
@@ -500,7 +506,6 @@ export default function AdminStudentReviewItems() {
                 onChange={(event) => setForm({ ...form, type: event.target.value as Form["type"] })}
                 className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
-                <option value="ATTENDANCE">حضور</option>
                 <option value="ABSENCE">غیبت</option>
                 <option value="LATE">تأخیر</option>
                 <option value="DISCIPLINE">انضباطی</option>
@@ -509,7 +514,7 @@ export default function AdminStudentReviewItems() {
             </label>
 
             <label className="sm:col-span-2">
-              <Label className="text-xs">عنوان</Label>
+              <Label className="text-xs">عنوان (اختیاری)</Label>
               <Input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className="mt-1" placeholder="مثلاً تأخیر در ورود به مدرسه" />
             </label>
 

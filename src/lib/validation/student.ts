@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isValidJalaliDate, normalizeDigits } from "@/lib/date/jalali";
+import { normalizeIranianPostalCode } from "@/lib/validation/postal-code";
 
 /**
  * Iranian national ID validation
@@ -51,6 +52,25 @@ export const optionalNationalIdSchema = iranianNationalIdSchema
  * Optional mobile
  */
 export const optionalMobileSchema = iranianMobileSchema.nullable().optional();
+
+/**
+ * Optional Iranian postal code
+ *
+ * Stored as text so leading zeros are preserved. Persian and Arabic digits
+ * are normalized to English digits before validation and persistence.
+ */
+export const optionalIranianPostalCodeSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") return value;
+    const normalized = normalizeIranianPostalCode(value);
+    return normalized || null;
+  },
+  z
+    .string()
+    .regex(/^\d{10}$/, "کد پستی باید دقیقاً ۱۰ رقم باشد.")
+    .nullable()
+    .optional(),
+);
 
 /**
  * Standard academic grades
@@ -182,6 +202,8 @@ export const contactSchema = z.object({
   address: optionalText(1000, "آدرس بیش از حد طولانی است."),
 
   landline: optionalText(30, "شماره تلفن ثابت بیش از حد طولانی است."),
+
+  postalCode: optionalIranianPostalCodeSchema,
 
   description: optionalText(2000, "توضیحات بیش از حد طولانی است."),
 });

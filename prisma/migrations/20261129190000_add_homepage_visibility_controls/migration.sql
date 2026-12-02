@@ -1,0 +1,7 @@
+ALTER TABLE "SchoolSettings"
+ADD COLUMN "showScientificGroups" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "showAnnouncements" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "showCourses" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "showGraduates" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "showOutstandingStudents" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "showContact" BOOLEAN NOT NULL DEFAULT true;

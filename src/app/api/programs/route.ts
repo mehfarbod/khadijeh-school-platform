@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
 
 const schema = z.object({
-  type: z.enum(["weekly", "exams", "calendar", "parents-meetings", "family-counseling"]),
+  type: z.enum(["weekly", "exams", "calendar", "parents-meetings", "family-counseling", "student-council"]),
   title: z.string().trim().min(2).max(200),
   description: z.string().trim().min(2).max(500),
   content: z.string().trim().optional(),

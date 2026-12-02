@@ -36,6 +36,12 @@ const schema = z.object({
   showBirthdays: z.boolean(),
   showTopStudents: z.boolean(),
   showDailyAbsences: z.boolean(),
+  showScientificGroups: z.boolean(),
+  showAnnouncements: z.boolean(),
+  showCourses: z.boolean(),
+  showGraduates: z.boolean(),
+  showOutstandingStudents: z.boolean(),
+  showContact: z.boolean(),
 });
 
 const emptyToNull = (value: unknown) =>

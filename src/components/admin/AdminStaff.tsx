@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,12 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { formatStaffPosition } from "@/lib/staff-position-labels";
+import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
+import {
+  gregorianToJalali,
+  isValidJalaliDate,
+} from "@/lib/date/jalali";
 
 type Staff = {
   id: string;
@@ -47,6 +54,7 @@ type Staff = {
   phone: string | null;
   email: string | null;
   nationalId: string | null;
+  birthDate: string | null;
   isActive: boolean;
 };
 
@@ -57,6 +65,7 @@ type StaffForm = {
   category: string;
   subject: string;
   nationalId: string;
+  birthDate: string;
   phone: string;
   email: string;
   photo: string;
@@ -72,6 +81,7 @@ const emptyForm: StaffForm = {
   category: "",
   subject: "",
   nationalId: "",
+  birthDate: "",
   phone: "",
   email: "",
   photo: "",
@@ -81,7 +91,7 @@ const emptyForm: StaffForm = {
 };
 
 const POSITIONS_BY_CATEGORY: Record<string, string[]> = {
-  "مدیریت": ["مدیر", "معاون"],
+  "مدیریت": ["مدیر"],
   "کادر آموزشی": ["معلم"],
   "مشاوره": ["مشاور"],
   "کادر اجرایی": ["مسئول آموزش", "مسئول اجرایی", "معاون پرورشی"],
@@ -166,6 +176,7 @@ export default function AdminStaff() {
       category: member.category,
       subject: member.subject ?? "",
       nationalId: member.nationalId ?? "",
+      birthDate: member.birthDate ? gregorianToJalali(member.birthDate) : "",
       phone: member.phone ?? "",
       email: member.email ?? "",
       photo: member.photo ?? "",
@@ -205,6 +216,10 @@ export default function AdminStaff() {
       toast.error("فرمت ایمیل معتبر نیست.");
       return;
     }
+    if (form.birthDate.trim() && !isValidJalaliDate(form.birthDate)) {
+      toast.error("تاریخ تولد معتبر نیست.");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -214,6 +229,7 @@ export default function AdminStaff() {
         position: form.position.trim(),
         category: form.category,
         nationalId: form.nationalId.trim() || undefined,
+        birthDate: form.birthDate.trim() || null,
         subject: teacher && form.subject.trim() ? form.subject.trim() : null,
         phone: form.phone.trim() || null,
         email: form.email.trim() || null,
@@ -304,8 +320,8 @@ export default function AdminStaff() {
                 {!staff ? Array.from({ length: 5 }).map((_, index) => <tr key={index} className="border-b border-border/30">{Array.from({ length: 7 }).map((__, columnIndex) => <td key={columnIndex} className="px-5 py-4"><div className="h-4 animate-pulse rounded bg-muted" /></td>)}</tr>)
                 : filtered.length === 0 ? <tr><td colSpan={7} className="px-5 py-16 text-center text-sm text-muted-foreground">موردی برای نمایش پیدا نشد.</td></tr>
                 : filtered.map((member) => <tr key={member.id} className="border-b border-border/30 last:border-0 hover:bg-muted/20">
-                  <td className="px-5 py-4"><div className="flex items-center gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#DBE7C1] text-[#194342]">{member.photo ? <img src={member.photo} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-4 w-4" />}</div><span className="font-medium">{member.firstName} {member.lastName}</span></div></td>
-                  <td className="px-5 py-4">{member.position}</td>
+                  <td className="px-5 py-4"><div className="flex items-center gap-3"><SchoolEntityAvatar variant="staff" entityId={member.id} alt={`تصویر ${member.firstName} ${member.lastName}`} className="h-9 w-9" /><span className="font-medium">{member.firstName} {member.lastName}</span></div></td>
+                  <td className="px-5 py-4">{formatStaffPosition(member.position)}</td>
                   <td className="px-5 py-4"><span className="rounded-full bg-[#F1F5E8] px-2.5 py-1 text-xs text-[#194342]">{member.category}</span></td>
                   <td className="px-5 py-4">{member.subject || "—"}</td>
                   <td className="px-5 py-4"><div className="space-y-0.5"><div>{member.phone || "—"}</div>{member.email && <div className="max-w-[190px] truncate text-xs text-muted-foreground">{member.email}</div>}</div></td>
@@ -332,6 +348,12 @@ export default function AdminStaff() {
                   <Input value={form.nationalId} onChange={(event) => updateForm("nationalId", event.target.value)} className="mt-1.5" placeholder="کد ملی ۱۰ رقمی" inputMode="numeric" dir="ltr" />
                   <p className="mt-1 text-xs text-muted-foreground">برای عضو جدید و نام کاربری ورود الزامی است.</p>
                 </div>
+                <div className="sm:col-span-2">
+                  <Label>تاریخ تولد</Label>
+                  <div className="mt-1.5">
+                    <JalaliDatePicker value={form.birthDate} onChange={(value) => updateForm("birthDate", value)} placeholder="تاریخ تولد" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" disabled={saving} />
+                  </div>
+                </div>
                 <div>
                   <Label>دسته‌بندی</Label>
                   <select value={form.category} onChange={(event) => handleCategoryChange(event.target.value)} className="mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring">
@@ -343,7 +365,7 @@ export default function AdminStaff() {
                   <Label>سمت</Label>
                   <select value={form.position} onChange={(event) => { const position = event.target.value; updateForm("position", position); if (!isTeacherPosition(position)) updateForm("subject", ""); }} disabled={!form.category} className="mt-1.5 h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-60">
                     <option value="">{form.category ? "انتخاب سمت" : "ابتدا دسته‌بندی را انتخاب کنید"}</option>
-                    {positionOptions.map((position) => <option key={position} value={position}>{position}</option>)}
+                    {positionOptions.map((position) => <option key={position} value={position}>{formatStaffPosition(position)}</option>)}
                   </select>
                 </div>
                 {teacher && <div className="sm:col-span-2"><Label>درس</Label><Input value={form.subject} onChange={(event) => updateForm("subject", event.target.value)} className="mt-1.5" placeholder="مثلاً ریاضی" /><p className="mt-1 text-xs text-muted-foreground">این فیلد فقط برای سمت «معلم» نمایش داده می‌شود.</p></div>}

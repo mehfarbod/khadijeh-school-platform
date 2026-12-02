@@ -41,6 +41,12 @@ type Settings = {
   showBirthdays: boolean;
   showTopStudents: boolean;
   showDailyAbsences: boolean;
+  showScientificGroups: boolean;
+  showAnnouncements: boolean;
+  showCourses: boolean;
+  showGraduates: boolean;
+  showOutstandingStudents: boolean;
+  showContact: boolean;
 };
 
 const initial: Settings = {
@@ -74,6 +80,12 @@ const initial: Settings = {
   showBirthdays: true,
   showTopStudents: true,
   showDailyAbsences: true,
+  showScientificGroups: true,
+  showAnnouncements: true,
+  showCourses: true,
+  showGraduates: true,
+  showOutstandingStudents: true,
+  showContact: true,
 };
 
 export default function AdminSettings() {
@@ -223,11 +235,16 @@ export default function AdminSettings() {
           <h2 className="font-semibold">نمایش بخش‌های سایت</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[
-              ["showNews", "اخبار"],
-              ["showEvents", "رویدادها"],
-              ["showBirthdays", "تولدها"],
+              ["showScientificGroups", "گروه‌های علمی"],
+              ["showAnnouncements", "اطلاعیه‌ها"],
+              ["showCourses", "دوره‌های آموزشی"],
+              ["showDailyAbsences", "دانش‌آموزان غایب"],
+              ["showGraduates", "فارغ‌التحصیلان"],
+              ["showOutstandingStudents", "دانش‌آموزان ممتاز"],
               ["showTopStudents", "دانش‌آموزان برتر"],
-              ["showDailyAbsences", "غیبت‌های روزانه"],
+              ["showBirthdays", "تولدها"],
+              ["showNews", "اخبار"],
+              ["showContact", "ارتباط با مدرسه"],
             ].map(([key, label]) => (
               <label key={key} className="flex items-center gap-3 rounded-lg border p-3 text-sm">
                 <input type="checkbox" checked={Boolean(form[key as keyof Settings])} onChange={(e) => update(key as keyof Settings, e.target.checked as never)} className="h-4 w-4" />

@@ -21,8 +21,8 @@ export default async function AnnouncementsPreview() {
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
         <div className="mb-8 flex items-center justify-between">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose">اعلامیه‌ها</p>
-            <h2 className="text-xl font-bold text-foreground md:text-2xl">اطلاعیه‌های مهم</h2>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose">رویدادهای مدرسه</p>
+            <h2 className="text-xl font-bold text-foreground md:text-2xl">رویدادهای پیش‌رو</h2>
           </div>
           <Link href="/announcements" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80">
             مشاهده همه

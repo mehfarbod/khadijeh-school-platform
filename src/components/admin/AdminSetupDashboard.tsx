@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import AdminLayout from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/button";
+import { formatPersianGrade } from "@/lib/persian";
 import { cn } from "@/lib/utils";
 
 type SetupStatus = {
@@ -19,6 +20,17 @@ type SetupStatus = {
     "classesWithoutSubjects" | "classSubjectsWithoutTeachers" | "studentsWithoutEnrollments" | "staffWithoutAccounts",
     number
   >;
+  missingDetails: {
+    classesWithoutSubjects: Array<{ id: string; name: string; grade: string }>;
+    classSubjectsWithoutTeachers: Array<{
+      id: string;
+      className: string;
+      subjectName: string;
+      academicYear: string;
+    }>;
+    studentsWithoutEnrollments: Array<{ id: string; firstName: string; lastName: string }>;
+    staffWithoutAccounts: Array<{ id: string; firstName: string; lastName: string }>;
+  };
   legacy: Record<"teacherAssignments" | "grades" | "assessments", {
     total: number;
     linked: number;
@@ -50,13 +62,13 @@ export default function AdminSetupDashboard() {
   const sections = useMemo(() => status ? [
     { label: "سال‌های تحصیلی", description: "سال جاری و بازه زمانی مدرسه را تعریف کنید.", total: status.sections.academicYears, missing: 0, href: "/admin/academic-years", ready: status.sections.academicYears > 0 },
     { label: "کلاس‌ها و پایه‌ها", description: "کلاس‌ها را برای سال تحصیلی و پایه درست بسازید.", total: status.sections.classes, missing: 0, href: "/admin/classes", ready: status.sections.classes > 0 },
-    { label: "کاتالوگ درس‌ها", description: "نام استاندارد درس‌ها را یک‌بار در کاتالوگ ثبت کنید.", total: status.sections.subjects, missing: 0, href: "/admin/grades", ready: status.sections.subjects > 0 },
-    { label: "درس‌های تخصیص‌یافته به کلاس", description: "درس‌های کاتالوگ را به کلاس‌های مربوط متصل کنید.", total: status.sections.classSubjects, missing: status.missing.classesWithoutSubjects, href: "/admin/grades", ready: status.sections.classSubjects > 0 && status.missing.classesWithoutSubjects === 0 },
-    { label: "تخصیص معلم", description: "معلم هر درس و کلاس را مشخص کنید.", total: status.sections.teacherAssignments, missing: status.missing.classSubjectsWithoutTeachers, href: "/admin/classes", ready: status.sections.teacherAssignments > 0 && status.missing.classSubjectsWithoutTeachers === 0 },
+    { label: "کاتالوگ درس‌ها", description: "نام استاندارد درس‌ها را یک‌بار در کاتالوگ ثبت کنید.", total: status.sections.subjects, missing: 0, href: "/admin/subjects", ready: status.sections.subjects > 0 },
+    { label: "درس‌های تخصیص‌یافته به کلاس", description: "درس‌های کاتالوگ را به کلاس‌های مربوط متصل کنید.", total: status.sections.classSubjects, missing: status.missing.classesWithoutSubjects, missingDetails: status.missingDetails.classesWithoutSubjects.map((item) => ({ id: item.id, label: `کلاس ${item.name}، ${formatPersianGrade(item.grade) ?? item.grade}، درس تخصیص داده نشده است.` })), href: "/admin/subjects", ready: status.sections.classSubjects > 0 && status.missing.classesWithoutSubjects === 0 },
+    { label: "تخصیص معلم", description: "معلم هر درس و کلاس را مشخص کنید.", total: status.sections.teacherAssignments, missing: status.missing.classSubjectsWithoutTeachers, missingDetails: status.missingDetails.classSubjectsWithoutTeachers.map((item) => ({ id: item.id, label: `کلاس ${item.className}، درس ${item.subjectName}، سال تحصیلی ${item.academicYear}، معلم ندارد.` })), href: "/admin/classes", ready: status.sections.teacherAssignments > 0 && status.missing.classSubjectsWithoutTeachers === 0 },
     { label: "دانش‌آموزان", description: "پرونده دانش‌آموزان را از فرم مدیریت ثبت کنید.", total: status.sections.students, missing: 0, href: "/admin/students", ready: status.sections.students > 0 },
-    { label: "ثبت‌نام‌های تحصیلی", description: "هر دانش‌آموز را در سال، پایه و کلاس صحیح ثبت‌نام کنید.", total: status.sections.enrollments, missing: status.missing.studentsWithoutEnrollments, href: "/admin/students", ready: status.sections.enrollments > 0 && status.missing.studentsWithoutEnrollments === 0 },
+    { label: "ثبت‌نام‌های تحصیلی", description: "هر دانش‌آموز را در سال، پایه و کلاس صحیح ثبت‌نام کنید.", total: status.sections.enrollments, missing: status.missing.studentsWithoutEnrollments, missingDetails: status.missingDetails.studentsWithoutEnrollments.map((item) => ({ id: item.id, label: `دانش‌آموز ${item.firstName} ${item.lastName}، ثبت‌نام تحصیلی ندارد.` })), href: "/admin/students", ready: status.sections.enrollments > 0 && status.missing.studentsWithoutEnrollments === 0 },
     { label: "کادر مدرسه", description: "اطلاعات هر عضو کادر را مستقل ثبت و مدیریت کنید.", total: status.sections.staff, missing: 0, href: "/admin/staff", ready: status.sections.staff > 0 },
-    { label: "حساب‌های مستقل کادر", description: "برای کادر مجاز حساب مستقل با نقش مناسب ایجاد کنید.", total: status.sections.staffAccounts, missing: status.missing.staffWithoutAccounts, href: "/admin/users", ready: status.sections.staffAccounts > 0 && status.missing.staffWithoutAccounts === 0 },
+    { label: "حساب‌های مستقل کادر", description: "برای کادر مجاز حساب مستقل با نقش مناسب ایجاد کنید.", total: status.sections.staffAccounts, missing: status.missing.staffWithoutAccounts, missingDetails: status.missingDetails.staffWithoutAccounts.map((item) => ({ id: item.id, label: `عضو کادر ${item.firstName} ${item.lastName}، حساب ورود ندارد.` })), href: "/admin/users", ready: status.sections.staffAccounts > 0 && status.missing.staffWithoutAccounts === 0 },
   ] : [], [status]);
 
   return <AdminLayout>
@@ -88,7 +100,9 @@ export default function AdminSetupDashboard() {
               </span>
             </div>
             <p className="mt-3 text-xs leading-6 text-[#667085]">{section.description}</p>
-            {section.missing > 0 && <p className="mt-2 text-xs text-amber-800">{section.missing.toLocaleString("fa-IR")} مورد پیکربندی ناقص</p>}
+            {section.missingDetails && section.missingDetails.length > 0 && <ul className="mt-2 space-y-1.5 text-xs leading-5 text-amber-800">
+              {section.missingDetails.map((detail) => <li key={detail.id}>• {detail.label}</li>)}
+            </ul>}
             <p className="mt-4 text-xs font-medium text-[#194342]">ورود دستی به بخش مدیریت ←</p>
           </Link>)}
         </div>}

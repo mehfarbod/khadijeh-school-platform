@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
+import { requireMessageDepartmentAccess } from "@/lib/auth/message-permissions";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -17,6 +18,7 @@ export async function PATCH(
 ) {
   try {
     await requirePermission("messages.manage");
+    const { departments, unrestricted } = await requireMessageDepartmentAccess();
 
     const { id } = await context.params;
     const body = await request.json();
@@ -33,8 +35,19 @@ export async function PATCH(
       );
     }
 
+    const existingMessage = await prisma.contactMessage.findFirst({
+      where: {
+        id,
+        ...(unrestricted ? {} : { department: { in: departments } }),
+      },
+      select: { id: true },
+    });
+    if (!existingMessage) {
+      return NextResponse.json({ error: "پیام یافت نشد." }, { status: 404 });
+    }
+
     const message = await prisma.contactMessage.update({
-      where: { id },
+      where: { id: existingMessage.id },
       data: {
         isRead: result.data.isRead,
       },
@@ -71,11 +84,23 @@ export async function DELETE(
 ) {
   try {
     await requirePermission("messages.manage");
+    const { departments, unrestricted } = await requireMessageDepartmentAccess();
 
     const { id } = await context.params;
 
+    const existingMessage = await prisma.contactMessage.findFirst({
+      where: {
+        id,
+        ...(unrestricted ? {} : { department: { in: departments } }),
+      },
+      select: { id: true },
+    });
+    if (!existingMessage) {
+      return NextResponse.json({ error: "پیام یافت نشد." }, { status: 404 });
+    }
+
     await prisma.contactMessage.delete({
-      where: { id },
+      where: { id: existingMessage.id },
     });
 
     return NextResponse.json({ success: true });

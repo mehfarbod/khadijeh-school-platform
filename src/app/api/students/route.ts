@@ -7,7 +7,9 @@ import { jalaliToGregorian } from "@/lib/date/jalali";
 import { prisma } from "@/lib/prisma";
 import {
   gradeSchema,
+  iranianNationalIdSchema,
   optionalJalaliBirthdaySchema,
+  optionalIranianPostalCodeSchema,
   optionalMobileSchema,
   optionalNationalIdSchema,
 } from "@/lib/validation/student";
@@ -15,7 +17,7 @@ import {
 const studentSchema = z.object({
   firstName: z.string().trim().min(1, "نام الزامی است.").max(100, "نام بیش از حد طولانی است."),
   lastName: z.string().trim().min(1, "نام خانوادگی الزامی است.").max(100, "نام خانوادگی بیش از حد طولانی است."),
-  nationalId: optionalNationalIdSchema,
+  nationalId: iranianNationalIdSchema,
   birthCertificateSerial: z.string().trim().max(100, "شماره سری شناسنامه بیش از حد طولانی است.").nullable().optional(),
   mobile: optionalMobileSchema,
   photo: z.string().trim().max(2000, "آدرس تصویر بیش از حد طولانی است.").nullable().optional(),
@@ -34,32 +36,25 @@ const studentSchema = z.object({
   motherMobile: optionalMobileSchema,
   address: z.string().trim().max(1000, "آدرس بیش از حد طولانی است.").nullable().optional(),
   landline: z.string().trim().max(30, "شماره تلفن ثابت بیش از حد طولانی است.").nullable().optional(),
+  postalCode: optionalIranianPostalCodeSchema,
   description: z.string().trim().max(2000, "توضیحات بیش از حد طولانی است.").nullable().optional(),
   academicYearId: z.string().trim().min(1, "سال تحصیلی الزامی است."),
   grade: gradeSchema,
-  classId: z.preprocess(
-    (value) => value === "" ? null : value,
-    z.string().trim().min(1).nullable().optional(),
-  ),
+  classId: z.string().trim().min(1, "انتخاب کلاس الزامی است."),
   className: z.string().trim().max(50, "نام کلاس بیش از حد طولانی است.").nullable().optional(),
   isActive: z.boolean().optional(),
 });
 
-async function resolveClassId(data: z.infer<typeof studentSchema>) {
-  if (data.classId) {
-    const classRecord = await prisma.class.findUnique({ where: { id: data.classId }, select: { id: true, academicYearId: true, grade: true, isActive: true } });
-    if (!classRecord) throw new Error("CLASS_NOT_FOUND");
-    if (!classRecord.isActive) throw new Error("CLASS_INACTIVE");
-    if (classRecord.academicYearId !== data.academicYearId || classRecord.grade !== data.grade) throw new Error("CLASS_MISMATCH");
-    return classRecord.id;
-  }
-  if (data.className?.trim()) {
-    const classRecord = await prisma.class.findUnique({ where: { academicYearId_grade_name: { academicYearId: data.academicYearId, grade: data.grade, name: data.className.trim() } }, select: { id: true, isActive: true } });
-    if (!classRecord) throw new Error("CLASS_NOT_FOUND");
-    if (!classRecord.isActive) throw new Error("CLASS_INACTIVE");
-    return classRecord.id;
-  }
-  return null;
+async function resolveEnrollmentClass(data: z.infer<typeof studentSchema>) {
+  const classRecord = await prisma.class.findUnique({
+    where: { id: data.classId },
+    select: { id: true, academicYearId: true, grade: true, academicField: true, name: true, isActive: true },
+  });
+  if (!classRecord) throw new Error("CLASS_NOT_FOUND");
+  if (!classRecord.isActive) throw new Error("CLASS_INACTIVE");
+  if (!classRecord.academicField) throw new Error("CLASS_ACADEMIC_FIELD_REQUIRED");
+  if (classRecord.academicYearId !== data.academicYearId || classRecord.grade !== data.grade) throw new Error("CLASS_MISMATCH");
+  return classRecord;
 }
 
 export async function GET(request: NextRequest) {
@@ -86,6 +81,29 @@ export async function GET(request: NextRequest) {
       ...(teacherClassIds ? { classId: { in: teacherClassIds } } : {}),
     };
     const mustFilterByEnrollment = !!teacherClassIds || (!inactiveOnly && (!!academicYearId || !!grade || !!className || !!classId));
+
+    if (session.user.role === "TEACHER") {
+      const students = await prisma.student.findMany({
+        where: {
+          isActive: true,
+          enrollments: { some: enrollmentWhere },
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          isActive: true,
+          enrollments: {
+            where: enrollmentWhere,
+            include: { academicYear: true, class: true },
+            orderBy: { academicYear: { title: "desc" } },
+          },
+        },
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+      });
+
+      return NextResponse.json(students);
+    }
 
     const students = await prisma.student.findMany({
       where: {
@@ -116,19 +134,20 @@ export async function POST(request: NextRequest) {
     await requirePermission("students.create");
 
     const result = studentSchema.safeParse(await request.json());
-    if (!result.success) return NextResponse.json({ error: "اطلاعات واردشده معتبر نیست.", details: result.error.flatten().fieldErrors }, { status: 400 });
+    if (!result.success) return NextResponse.json({ error: result.error.issues[0]?.message ?? "اطلاعات واردشده معتبر نیست.", details: result.error.flatten().fieldErrors }, { status: 400 });
     const data = result.data;
     const academicYear = await prisma.academicYear.findUnique({ where: { id: data.academicYearId } });
     if (!academicYear) return NextResponse.json({ error: "سال تحصیلی انتخاب‌شده یافت نشد." }, { status: 400 });
 
-    let classId: string | null = null;
+    let enrollmentClass: Awaited<ReturnType<typeof resolveEnrollmentClass>>;
     try {
-      classId = await resolveClassId(data);
+      enrollmentClass = await resolveEnrollmentClass(data);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       const errors: Record<string, string> = {
         CLASS_NOT_FOUND: "کلاس انتخاب‌شده یافت نشد. ابتدا کلاس را در مدیریت کلاس‌ها تعریف کنید.",
         CLASS_INACTIVE: "کلاس انتخاب‌شده غیرفعال است.",
+        CLASS_ACADEMIC_FIELD_REQUIRED: "رشته تحصیلی کلاس انتخاب‌شده هنوز تعیین نشده است.",
         CLASS_MISMATCH: "کلاس انتخاب‌شده با سال تحصیلی یا پایه دانش‌آموز سازگار نیست.",
       };
       if (errors[message]) return NextResponse.json({ error: errors[message] }, { status: 400 });
@@ -144,8 +163,8 @@ export async function POST(request: NextRequest) {
         fatherJob: data.fatherJob || null, fatherEducation: data.fatherEducation || null, fatherMobile: data.fatherMobile || null,
         motherFirstName: data.motherFirstName || null, motherLastName: data.motherLastName || null, motherNationalId: data.motherNationalId || null,
         motherJob: data.motherJob || null, motherEducation: data.motherEducation || null, motherMobile: data.motherMobile || null,
-        address: data.address || null, landline: data.landline || null, description: data.description || null, isActive: data.isActive ?? true,
-        enrollments: { create: { academicYearId: data.academicYearId, grade: data.grade, className: data.className || null, classId } },
+        address: data.address || null, landline: data.landline || null, postalCode: data.postalCode || null, description: data.description || null, isActive: data.isActive ?? true,
+        enrollments: { create: { academicYearId: data.academicYearId, grade: enrollmentClass.grade, className: enrollmentClass.name, classId: enrollmentClass.id } },
         studentAccount: { create: {} },
       },
       include: { enrollments: { include: { academicYear: true, class: true } } },

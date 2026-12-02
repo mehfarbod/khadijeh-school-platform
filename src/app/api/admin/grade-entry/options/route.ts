@@ -17,9 +17,10 @@ export async function GET(request: NextRequest) {
           where: {
             academicYearId,
             isActive: true,
+            academicField: { not: null },
             ...(session.user.role === "TEACHER" ? { teacherAssignments: { some: { teacherId: session.user.id } } } : {}),
           },
-          select: { id: true, name: true, grade: true },
+          select: { id: true, name: true, grade: true, academicField: true },
           orderBy: [{ grade: "asc" }, { name: "asc" }],
         })
       : [];

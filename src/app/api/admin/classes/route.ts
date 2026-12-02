@@ -5,10 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import { getTeacherClassIds } from "@/lib/auth/teacher-access";
 import { gradeSchema } from "@/lib/validation/student";
+import { ACADEMIC_FIELD_VALUES } from "@/lib/academic-fields";
 
 const classSchema = z.object({
   academicYearId: z.string().trim().min(1, "سال تحصیلی الزامی است."),
   grade: gradeSchema,
+  academicField: z.enum(ACADEMIC_FIELD_VALUES, {
+    message: "رشته تحصیلی باید ریاضی، تجربی یا انسانی باشد.",
+  }),
   name: z.string().trim().min(1, "نام کلاس الزامی است.").max(100),
   isActive: z.boolean().optional(),
 });
@@ -123,6 +127,7 @@ export async function POST(request: NextRequest) {
         data: {
           academicYearId: data.academicYearId,
           grade: data.grade,
+          academicField: data.academicField,
           name: data.name,
           isActive: data.isActive ?? true,
         },

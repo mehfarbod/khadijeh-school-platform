@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/auth/authorization";
+import { getEffectivePermissionKeys, requireRole } from "@/lib/auth/authorization";
+import { resolveMessageDepartmentAccess } from "@/lib/auth/message-permissions";
 
 export async function GET() {
   try {
-    await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN"]);
+    const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN"]);
+    const effectivePermissions = await getEffectivePermissionKeys(session.user.id);
+    const messageAccess = resolveMessageDepartmentAccess(
+      effectivePermissions,
+      session.user.role,
+    );
 
     const [
       studentCount,
@@ -31,9 +37,16 @@ export async function GET() {
         where: { isActive: true },
       }),
 
-      prisma.contactMessage.count({
-        where: { isRead: false },
-      }),
+      messageAccess.unrestricted || messageAccess.departments.length > 0
+        ? prisma.contactMessage.count({
+            where: {
+              isRead: false,
+              ...(messageAccess.unrestricted
+                ? {}
+                : { department: { in: messageAccess.departments } }),
+            },
+          })
+        : Promise.resolve(undefined),
 
       prisma.birthday.findMany({
         where: {

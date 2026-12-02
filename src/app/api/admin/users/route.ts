@@ -12,6 +12,8 @@ import {
   canAssignRole,
 } from "@/lib/auth/admin-account-policy";
 import { validatePermanentAdminPassword } from "@/lib/auth/admin-auth-validation";
+import { seedPermissionCatalog } from "@/lib/auth/permission-seeding";
+import { ROLE_DEFAULT_PERMISSION_KEYS } from "@/lib/auth/permissions";
 
 const roleLabels: Record<string, string> = {
   SUPER_ADMIN: "مدیر ارشد",
@@ -24,6 +26,9 @@ const roleLabels: Record<string, string> = {
 export async function GET() {
   try {
     const session = await requirePermission("users.view");
+    await prisma.$transaction((transaction) =>
+      seedPermissionCatalog(transaction),
+    );
 
     const [users, permissions, rolePermissions, staff] = await Promise.all([
       prisma.user.findMany({
@@ -46,6 +51,7 @@ export async function GET() {
         },
       }),
       prisma.permission.findMany({
+        where: { key: { not: "messages.view" } },
         orderBy: [{ group: "asc" }, { name: "asc" }],
       }),
       prisma.rolePermission.findMany({
@@ -65,6 +71,7 @@ export async function GET() {
 
     return NextResponse.json({
       currentUserId: session.user.id,
+      canResetPasswords: session.user.role === "SUPER_ADMIN",
       canCreate,
       canEdit,
       canManagePermissions,
@@ -183,17 +190,34 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await hashStudentPassword(data.temporaryPassword);
-    const user = await prisma.user.create({
-      data: {
-        name: data.name || `${staff.firstName} ${staff.lastName}`,
-        email,
-        role: data.role,
-        passwordHash,
-        mustChangePassword: true,
-        isActive: data.isActive,
-        staff: { connect: { id: data.staffId } },
-      },
-      select: { id: true, name: true, email: true, role: true, isActive: true, mustChangePassword: true },
+    const user = await prisma.$transaction(async (tx) => {
+      await seedPermissionCatalog(tx);
+
+      const expectedRolePermissions = ROLE_DEFAULT_PERMISSION_KEYS[data.role] ?? [];
+      if (expectedRolePermissions.length > 0) {
+        const rolePermissionCount = await tx.rolePermission.count({
+          where: {
+            role: data.role,
+            permission: { key: { in: expectedRolePermissions } },
+          },
+        });
+        if (rolePermissionCount !== expectedRolePermissions.length) {
+          throw new Error("ROLE_PERMISSION_SEED_INCOMPLETE");
+        }
+      }
+
+      return tx.user.create({
+        data: {
+          name: data.name || `${staff.firstName} ${staff.lastName}`,
+          email,
+          role: data.role,
+          passwordHash,
+          mustChangePassword: true,
+          isActive: data.isActive,
+          staff: { connect: { id: data.staffId } },
+        },
+        select: { id: true, name: true, email: true, role: true, isActive: true, mustChangePassword: true },
+      });
     });
 
     return NextResponse.json(user, { status: 201 });
@@ -204,7 +228,15 @@ export async function POST(request: Request) {
     }
     const status =
       error instanceof Error && error.message === "UNAUTHORIZED" ? 401 :
-      error instanceof Error && error.message === "FORBIDDEN" ? 403 : 500;
-    return NextResponse.json({ error: status === 403 ? "شما مجوز ایجاد کاربر را ندارید." : "خطا در ایجاد کاربر." }, { status });
+      error instanceof Error && error.message === "FORBIDDEN" ? 403 :
+      error instanceof Error && error.message === "ROLE_PERMISSION_SEED_INCOMPLETE" ? 503 : 500;
+    return NextResponse.json({
+      error:
+        status === 403
+          ? "شما مجوز ایجاد کاربر را ندارید."
+          : status === 503
+            ? "تنظیمات مجوزهای نقش کامل نیست. لطفاً با مدیر فنی سامانه تماس بگیرید."
+            : "خطا در ایجاد کاربر.",
+    }, { status });
   }
 }

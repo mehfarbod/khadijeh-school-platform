@@ -43,3 +43,11 @@ export function canManageAccount(actorRole: string, targetRole: string) {
     targetRole !== "SCHOOL_ADMIN"
   );
 }
+
+export function canResetAdminAccountPassword(
+  actorRole: string,
+  actorId: string,
+  targetId: string,
+) {
+  return actorRole === "SUPER_ADMIN" && actorId !== targetId;
+}

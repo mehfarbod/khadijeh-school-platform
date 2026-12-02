@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +26,7 @@ import {
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { GRADE_LABELS } from "@/lib/persian";
+import { formatAcademicField, type AcademicFieldValue } from "@/lib/academic-fields";
 
 interface TopStudent {
   id: string;
@@ -56,7 +58,7 @@ interface Form {
 
 interface TopStudentOptions {
   academicYears: { id: string; title: string; isCurrent: boolean }[];
-  classes: { id: string; academicYearId: string; grade: string; name: string }[];
+  classes: { id: string; academicYearId: string; grade: string; academicField: AcademicFieldValue | null; name: string }[];
   students: {
     id: string;
     firstName: string;
@@ -335,7 +337,10 @@ export default function AdminTopStudents() {
                     className="border-b border-border/30"
                   >
                     <td className="px-4 py-3 font-medium">
-                      {student.firstName} {student.lastName}
+                      <div className="flex items-center gap-3">
+                        <SchoolEntityAvatar variant="student" alt={`تصویر دانش‌آموز برتر ${student.firstName} ${student.lastName}`} className="h-9 w-9" />
+                        <span>{student.firstName} {student.lastName}</span>
+                      </div>
                     </td>
 
                     <td className="px-4 py-3">
@@ -420,7 +425,7 @@ export default function AdminTopStudents() {
               <Label className="text-xs">کلاس</Label>
               <select value={form.classId} disabled={!form.grade} onChange={(event) => { const schoolClass = availableClasses.find((item) => item.id === event.target.value); setForm({ ...form, classId: event.target.value, className: schoolClass?.name ?? "", studentId: "", firstName: "", lastName: "" }); }} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60">
                 <option value="">{form.className ? `${form.className} (ثبت قبلی)` : form.grade ? "انتخاب کلاس" : "ابتدا پایه را انتخاب کنید"}</option>
-                {availableClasses.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>)}
+                {availableClasses.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id} disabled={!schoolClass.academicField}>{formatAcademicField(schoolClass.academicField)} — {schoolClass.name}</option>)}
               </select>
             </div>
 

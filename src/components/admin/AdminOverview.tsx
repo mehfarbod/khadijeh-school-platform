@@ -1,6 +1,8 @@
 "use client";
 
 import AdminLayout from "@/components/admin/AdminLayout";
+import { useAuth } from "@/hooks/use-auth";
+import { canAccessAdminNavigation } from "@/lib/admin-navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -12,8 +14,14 @@ import {
   GraduationCap,
   MessageSquare,
   Newspaper,
+  School,
   Users,
 } from "lucide-react";
+import {
+  formatAcademicField,
+  type AcademicFieldValue,
+} from "@/lib/academic-fields";
+import { formatPersianGrade } from "@/lib/persian";
 
 interface OverviewStats {
   studentCount: number;
@@ -30,6 +38,14 @@ interface StatCard {
   icon: typeof Users;
   href: string;
   iconClass: string;
+}
+
+interface TeacherClass {
+  id: string;
+  name: string;
+  grade: string;
+  academicField: AcademicFieldValue | null;
+  academicYear: { title: string; isCurrent: boolean };
 }
 
 const quickActions = [
@@ -61,8 +77,17 @@ const quickActions = [
 
 export default function AdminOverview() {
   const [stats, setStats] = useState<OverviewStats | null>(null);
+  const { isLoading, user } = useAuth();
+  const isTeacher = user?.role === "TEACHER";
+  const canViewDashboard = canAccessAdminNavigation(
+    "/admin",
+    user?.role,
+    user?.permissions ?? [],
+  );
 
   useEffect(() => {
+    if (isLoading || isTeacher || !canViewDashboard) return;
+
     const loadOverview = async () => {
       try {
         const response = await fetch("/api/admin/overview", {
@@ -81,7 +106,27 @@ export default function AdminOverview() {
     };
 
     loadOverview();
-  }, []);
+  }, [canViewDashboard, isLoading, isTeacher]);
+
+  if (!isLoading && isTeacher) {
+    return <TeacherAssignedClasses />;
+  }
+
+  if (!isLoading && !canViewDashboard) {
+    return (
+      <AdminLayout>
+        <div className="mx-auto max-w-2xl rounded-[14px] border border-[#E7E2DA] bg-white p-6 text-center">
+          <h1 className="text-base font-bold text-[#1A2332]">دسترسی به داشبورد</h1>
+          <p className="mt-2 text-sm leading-7 text-[#667085]">
+            دسترسی مشاهده داشبورد برای این حساب تعریف نشده است. از بخش‌های مجاز منو استفاده کنید.
+          </p>
+        </div>
+      </AdminLayout>
+    );
+  }
+
+  const canAccess = (href: string) =>
+    canAccessAdminNavigation(href, user?.role, user?.permissions ?? []);
 
   const statCards: StatCard[] = [
     {
@@ -126,7 +171,16 @@ export default function AdminOverview() {
       href: "/admin/messages",
       iconClass: "bg-[#F8ECE8] text-[#B86F5B]",
     },
-  ];
+  ].filter((card) => canAccess(card.href));
+  const visibleQuickActions = quickActions.filter((action) =>
+    canAccess(action.href),
+  );
+  const canViewMessages = canAccess("/admin/messages");
+  const canViewAdmissions = canAccess("/admin/admission-applications");
+  const canViewRegistrations = canAccess("/admin/registrations");
+  const canViewNews = canAccess("/admin/news");
+  const canViewEvents = canAccess("/admin/events");
+  const canViewAnnouncements = canAccess("/admin/announcements");
 
   return (
     <AdminLayout>
@@ -150,7 +204,7 @@ export default function AdminOverview() {
           </div>
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {statCards.length > 0 && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {statCards.map((card) => (
             <Link
               key={card.label}
@@ -178,10 +232,10 @@ export default function AdminOverview() {
               </p>
             </Link>
           ))}
-        </section>
+        </section>}
 
-        <section className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
-          <div className="rounded-[14px] border border-[#E7E2DA] bg-white">
+        {(visibleQuickActions.length > 0 || canViewMessages || canViewAdmissions || canViewRegistrations) && <section className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_0.8fr]">
+          {visibleQuickActions.length > 0 && <div className="rounded-[14px] border border-[#E7E2DA] bg-white">
             <div className="flex items-center justify-between border-b border-[#EEEAE3] px-5 py-4">
               <div>
                 <h2 className="text-sm font-bold text-[#1A2332]">
@@ -198,7 +252,7 @@ export default function AdminOverview() {
             </div>
 
             <div className="grid gap-px bg-[#EEEAE3] sm:grid-cols-2">
-              {quickActions.map((action) => (
+              {visibleQuickActions.map((action) => (
                 <Link
                   key={action.href}
                   href={action.href}
@@ -223,9 +277,9 @@ export default function AdminOverview() {
                 </Link>
               ))}
             </div>
-          </div>
+          </div>}
 
-          <div className="rounded-[14px] border border-[#E7E2DA] bg-white">
+          {(canViewMessages || canViewAdmissions || canViewRegistrations) && <div className="rounded-[14px] border border-[#E7E2DA] bg-white">
             <div className="border-b border-[#EEEAE3] px-5 py-4">
               <h2 className="text-sm font-bold text-[#1A2332]">
                 نیاز به توجه
@@ -236,16 +290,16 @@ export default function AdminOverview() {
             </div>
 
             <div className="divide-y divide-[#EEEAE3]">
-              <AttentionItem
+              {canViewMessages && <AttentionItem
                 href="/admin/messages"
                 icon={MessageSquare}
                 label="پیام‌های خوانده‌نشده"
                 value={stats?.unreadMessages}
                 emptyText="پیامی برای بررسی وجود ندارد"
                 tone="rose"
-              />
+              />}
 
-              <AttentionItem
+              {canViewAdmissions && <AttentionItem
                 href="/admin/admission-applications"
                 icon={ClipboardPenLine}
                 label="پیش‌ثبت‌نام‌ها"
@@ -253,9 +307,9 @@ export default function AdminOverview() {
                 emptyText="درخواست پیش‌ثبت‌نامی برای بررسی وجود ندارد"
                 tone="gold"
                 showCount
-              />
+              />}
 
-              <AttentionItem
+              {canViewRegistrations && <AttentionItem
                 href="/admin/registrations"
                 icon={FileText}
                 label="ثبت‌نام دوره‌ها"
@@ -263,33 +317,122 @@ export default function AdminOverview() {
                 emptyText="درخواست ثبت‌نام دوره‌ای برای بررسی وجود ندارد"
                 tone="green"
                 showCount
-              />
+              />}
             </div>
-          </div>
-        </section>
+          </div>}
+        </section>}
 
-        <section className="mt-5 grid gap-5 md:grid-cols-3">
-          <DashboardLink
+        {(canViewNews || canViewEvents || canViewAnnouncements) && <section className="mt-5 grid gap-5 md:grid-cols-3">
+          {canViewNews && <DashboardLink
             href="/admin/news"
             icon={Newspaper}
             title="مدیریت اخبار"
             description="اخبار و مطالب منتشرشده مدرسه"
-          />
+          />}
 
-          <DashboardLink
+          {canViewEvents && <DashboardLink
             href="/admin/events"
             icon={CalendarDays}
             title="مدیریت رویدادها"
             description="رویدادها و برنامه‌های پیش‌رو"
-          />
+          />}
 
-          <DashboardLink
+          {canViewAnnouncements && <DashboardLink
             href="/admin/announcements"
             icon={FileText}
             title="مدیریت اطلاعیه‌ها"
             description="اطلاعیه‌های قابل نمایش برای مدرسه"
-          />
+          />}
+        </section>}
+      </div>
+    </AdminLayout>
+  );
+}
+
+function TeacherAssignedClasses() {
+  const [classes, setClasses] = useState<TeacherClass[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+
+    const loadClasses = async () => {
+      try {
+        const response = await fetch("/api/admin/classes?activeOnly=true", {
+          cache: "no-store",
+        });
+        const data: unknown = await response.json();
+
+        if (!response.ok) {
+          const message = typeof data === "object" && data !== null && "error" in data && typeof data.error === "string"
+            ? data.error
+            : "دریافت کلاس‌های تخصیص‌یافته انجام نشد.";
+          throw new Error(message);
+        }
+
+        if (!Array.isArray(data)) {
+          throw new Error("پاسخ کلاس‌های تخصیص‌یافته معتبر نیست.");
+        }
+
+        if (mounted) setClasses(data as TeacherClass[]);
+      } catch (loadError) {
+        if (mounted) {
+          setError(loadError instanceof Error ? loadError.message : "دریافت کلاس‌های تخصیص‌یافته انجام نشد.");
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    void loadClasses();
+    return () => { mounted = false; };
+  }, []);
+
+  return (
+    <AdminLayout>
+      <div className="mx-auto max-w-[1500px]">
+        <section className="mb-7">
+          <p className="mb-2 text-xs font-medium text-[#B86F5B]">پنل معلم</p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1A2332] sm:text-[28px]">
+            کلاس‌های تخصیص‌یافته من
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-[#667085]">
+            کلاس‌هایی که بر اساس تخصیص‌های ثبت‌شده مدرسه در اختیار شما قرار دارند.
+          </p>
         </section>
+
+        {loading ? (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((item) => <div key={item} className="h-36 animate-pulse rounded-[14px] border border-[#E7E2DA] bg-white" />)}
+          </div>
+        ) : error ? (
+          <div className="rounded-[14px] border border-red-200 bg-red-50 p-5 text-sm text-red-700">{error}</div>
+        ) : classes.length === 0 ? (
+          <div className="rounded-[14px] border border-[#E7E2DA] bg-white p-8 text-center">
+            <School className="mx-auto h-8 w-8 text-[#98A2B3]" strokeWidth={1.7} />
+            <p className="mt-3 text-sm font-semibold text-[#1A2332]">هنوز کلاسی به شما تخصیص داده نشده است.</p>
+            <p className="mt-2 text-xs leading-6 text-[#667085]">پس از ثبت تخصیص توسط مدیریت مدرسه، کلاس‌ها در این بخش نمایش داده می‌شوند.</p>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {classes.map((schoolClass) => (
+              <article key={schoolClass.id} className="rounded-[14px] border border-[#E7E2DA] bg-white p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-[#667085]">{schoolClass.academicYear.title}</p>
+                    <h2 className="mt-1 text-base font-bold text-[#1A2332]">کلاس {schoolClass.name}</h2>
+                  </div>
+                  {schoolClass.academicYear.isCurrent && <span className="rounded-full bg-[#F1F5E8] px-2.5 py-1 text-[10px] font-semibold text-[#194342]">سال جاری</span>}
+                </div>
+                <div className="mt-5 flex flex-wrap gap-2 text-xs text-[#667085]">
+                  <span className="rounded-lg bg-[#FAF8F5] px-2.5 py-1.5">{formatPersianGrade(schoolClass.grade) ?? schoolClass.grade}</span>
+                  <span className="rounded-lg bg-[#FAF8F5] px-2.5 py-1.5">{formatAcademicField(schoolClass.academicField)}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

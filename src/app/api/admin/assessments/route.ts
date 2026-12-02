@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/auth/authorization";
 import { assertTeacherCanAccessStudent, getTeacherClassIds, getTeacherSubjectScopes } from "@/lib/auth/teacher-access";
 
 const assessmentSchema = z.object({
-  studentId: z.string().min(1), academicYearId: z.string().min(1), classSubjectId: z.string().min(1),
+  studentId: z.string().min(1), academicYearId: z.string().min(1), classId: z.string().min(1), classSubjectId: z.string().min(1),
   type: z.literal("ماهانه").default("ماهانه"), title: z.string().trim().min(1).max(150),
   assessmentDate: z.string().datetime(), score: z.coerce.number().min(0).max(20), description: z.string().trim().max(500).optional().nullable(),
 });
@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
 
     const { resolveGradeEntryContext } = await import("@/lib/academic/grade-entry");
-    const context = await resolveGradeEntryContext({ studentId: data.studentId, academicYearId: data.academicYearId, classSubjectId: data.classSubjectId, ...(session.user.role === "TEACHER" ? { teacherId: session.user.id } : {}) });
+    const context = await resolveGradeEntryContext({ studentId: data.studentId, academicYearId: data.academicYearId, classId: data.classId, classSubjectId: data.classSubjectId, ...(session.user.role === "TEACHER" ? { teacherId: session.user.id } : {}) });
 
     const assessment = await prisma.studentAssessment.create({ data: { studentId: data.studentId, academicYearId: data.academicYearId, classSubjectId: data.classSubjectId, subject: context.subject.name, type: data.type, title: data.title, assessmentDate: new Date(data.assessmentDate), score: data.score, teacherId: session.user.id, description: data.description || null } });
     return NextResponse.json({ ...assessment, score: assessment.score.toString() });
@@ -74,6 +74,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof Error && error.message === "UNAUTHORIZED") return NextResponse.json({ error: "احراز هویت الزامی است." }, { status: 401 });
     if (error instanceof Error && error.message === "FORBIDDEN") return NextResponse.json({ error: "شما مجوز ثبت ارزیابی را ندارید." }, { status: 403 });
     if (error instanceof Error && error.message === "TEACHER_CLASS_FORBIDDEN") return NextResponse.json({ error: "این دانش‌آموز در یکی از کلاس‌های شما نیست." }, { status: 403 });
+    if (error instanceof Error && error.message === "TEACHER_SUBJECT_FORBIDDEN") return NextResponse.json({ error: "این درس برای این کلاس به شما تخصیص داده نشده است." }, { status: 403 });
     if (error instanceof Error && error.message === "INVALID_GRADE_CONTEXT") return NextResponse.json({ error: "ترکیب سال، کلاس، درس و دانش‌آموز معتبر نیست." }, { status: 400 });
     return NextResponse.json({ error: "ثبت ارزیابی انجام نشد." }, { status: 500 });
   }

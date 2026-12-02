@@ -15,7 +15,6 @@ import {
   Trophy,
   Cake,
   Images,
-  Info,
   LogOut,
   ChevronLeft,
   Menu,
@@ -33,6 +32,7 @@ import {
   ArrowUpDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { canAccessAdminNavigation } from "@/lib/admin-navigation";
 import AdminSearch from "@/components/admin/AdminSearch";
 
 interface SidebarItem {
@@ -48,32 +48,32 @@ interface SidebarGroup {
 }
 
 const sidebarGroups: SidebarGroup[] = [
-  { items: [{ label: "داشبورد", href: "/admin", icon: LayoutDashboard }] },
+  { label: "داشبورد", items: [{ label: "داشبورد", href: "/admin", icon: LayoutDashboard }] },
   {
     label: "مدیریت مدرسه",
     items: [
       { label: "دانش‌آموزان", href: "/admin/students", icon: Users },
-      { label: "دانش‌آموزان غیرفعال", href: "/admin/students?status=inactive", icon: UserRoundX },
       { label: "کلاس‌ها", href: "/admin/classes", icon: School },
-      { label: "ارتقا و انتقال تحصیلی", href: "/admin/students/academic-transfer", icon: ArrowUpDown },
-      { label: "سوابق آموزشی و رفتاری", href: "/admin/student-review-items", icon: ClipboardList },
+      { label: "دروس", href: "/admin/subjects", icon: BookOpen },
       { label: "کادر مدرسه", href: "/admin/staff", icon: GraduationCap },
-    ],
-  },
-  {
-    label: "دوره‌ها و ثبت‌نام",
-    items: [
-      { label: "دوره‌ها", href: "/admin/courses", icon: BookOpen },
-      { label: "ثبت‌نام دوره‌ها", href: "/admin/registrations", icon: ClipboardPenLine },
-      { label: "نمرات و کارنامه", href: "/admin/grades", icon: GraduationCap },
-      { label: "پیش‌ثبت‌نام مدرسه", href: "/admin/admission-applications", icon: FileText },
     ],
   },
   {
     label: "آموزش",
     items: [
+      { label: "نمرات و کارنامه", href: "/admin/grades", icon: GraduationCap },
+      { label: "سوابق آموزشی و رفتاری", href: "/admin/student-review-items", icon: ClipboardList },
       { label: "برنامه‌های آموزشی", href: "/admin/programs", icon: CalendarDays },
       { label: "ویدیوهای آموزشی", href: "/admin/videos", icon: PlaySquare },
+      { label: "گروه‌های علمی", href: "/admin/scientific-groups", icon: BookOpen },
+    ],
+  },
+  {
+    label: "ثبت‌نام و دوره‌ها",
+    items: [
+      { label: "پیش‌ثبت‌نام مدرسه", href: "/admin/admission-applications", icon: FileText },
+      { label: "دوره‌ها", href: "/admin/courses", icon: BookOpen },
+      { label: "ثبت‌نام دوره‌ها", href: "/admin/registrations", icon: ClipboardPenLine },
     ],
   },
   {
@@ -85,11 +85,11 @@ const sidebarGroups: SidebarGroup[] = [
       { label: "دانش‌آموزان برتر", href: "/admin/top-students", icon: Trophy },
       { label: "دانش‌آموزان ممتاز", href: "/admin/outstanding-students", icon: Trophy },
       { label: "فارغ‌التحصیلان", href: "/admin/graduates", icon: GraduationCap },
-      { label: "گروه‌های علمی", href: "/admin/scientific-groups", icon: BookOpen },
       { label: "تولدها", href: "/admin/birthdays", icon: Cake },
-      { label: "دانش‌آموزان غایب", href: "/admin/absences", icon: UserRoundX },
       { label: "گالری تصاویر", href: "/admin/gallery", icon: Images },
-      { label: "درباره مدرسه", href: "/admin/about", icon: Info },
+      { label: "آموزش خانواده", href: "/admin/programs?tab=family-counseling", icon: Users },
+      { label: "انجمن اولیا و مربیان", href: "/admin/programs?tab=parents-meetings", icon: Users },
+      { label: "شورای دانش‌آموزی", href: "/admin/programs?tab=student-council", icon: Users },
     ],
   },
   { label: "ارتباطات", items: [{ label: "پیام‌های رسیده", href: "/admin/messages", icon: MessageSquare }] },
@@ -98,13 +98,18 @@ const sidebarGroups: SidebarGroup[] = [
     items: [
       { label: "راه‌اندازی مدرسه", href: "/admin/setup", icon: ClipboardList },
       { label: "سال‌های تحصیلی", href: "/admin/academic-years", icon: CalendarRange },
+      { label: "ارتقا و انتقال تحصیلی", href: "/admin/students/academic-transfer", icon: ArrowUpDown },
+      { label: "دانش‌آموزان غیرفعال", href: "/admin/students?status=inactive", icon: UserRoundX },
       { label: "کاربران و دسترسی‌ها", href: "/admin/users", icon: UserCog },
       { label: "تنظیمات مدرسه", href: "/admin/settings", icon: Settings },
     ],
   },
 ];
 
-const teacherAllowed = new Set(["/admin", "/admin/classes", "/admin/grades"]);
+const teacherNavigationExclusions = new Set([
+  "/admin/courses",
+  "/admin/registrations",
+]);
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -114,9 +119,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const showInactiveStudents = searchParams?.get("status") === "inactive";
   const { user, signOut } = useAuth();
   const isTeacher = user?.role === "TEACHER";
+  const permissions = user?.permissions ?? [];
+  const canViewDashboard = canAccessAdminNavigation(
+    "/admin",
+    user?.role,
+    permissions,
+  );
+  const canViewMessages = canAccessAdminNavigation(
+    "/admin/messages",
+    user?.role,
+    permissions,
+  );
 
   useEffect(() => {
-    if (isTeacher) return;
+    if (!canViewDashboard || !canViewMessages) return;
     let mounted = true;
     const loadUnreadMessages = async () => {
       try {
@@ -130,32 +146,52 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     };
     loadUnreadMessages();
     return () => { mounted = false; };
-  }, [isTeacher, pathname]);
+  }, [canViewDashboard, canViewMessages, pathname]);
 
   const isActive = (href: string) => {
     if (href === "/admin") return pathname === "/admin";
     if (href === "/admin/students") return pathname === href && !showInactiveStudents;
     if (href === "/admin/students?status=inactive") return pathname === "/admin/students" && showInactiveStudents;
-    return pathname === href || pathname.startsWith(`${href}/`);
+    const [hrefPath, hrefQuery] = href.split("?");
+    if (hrefQuery) {
+      const expected = new URLSearchParams(hrefQuery);
+      return pathname === hrefPath && Array.from(expected.entries()).every(([key, value]) => searchParams?.get(key) === value);
+    }
+    return pathname === hrefPath || pathname.startsWith(`${hrefPath}/`);
   };
 
   const closeSidebar = () => setSidebarOpen(false);
-  const visibleGroups = isTeacher
-    ? sidebarGroups.map((group) => ({ ...group, items: group.items.filter((item) => teacherAllowed.has(item.href)) })).filter((group) => group.items.length > 0)
-    : sidebarGroups;
+  const visibleGroups = sidebarGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        (!isTeacher || !teacherNavigationExclusions.has(item.href)) &&
+        canAccessAdminNavigation(item.href, user?.role, permissions),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+  const hasVisibleNavigation = visibleGroups.length > 0;
+  const brandContent = (
+    <>
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#194342] shadow-sm"><span className="text-base font-bold text-[#DBE7C1]">خ</span></div>
+      <div><p className="text-[13px] font-bold text-[#194342]">{isTeacher ? "پنل معلم" : "پنل مدیریت"}</p><p className="mt-0.5 text-[10px] text-[#667085]">دبیرستان شاهد حضرت خدیجه (س)</p></div>
+    </>
+  );
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#FAF8F5] text-[#1A2332] lg:flex">
       {sidebarOpen && <button type="button" aria-label="بستن منو" className="fixed inset-0 z-40 cursor-default bg-[#1A2332]/35 backdrop-blur-[1px] lg:hidden" onClick={closeSidebar} />}
       <aside className={cn("fixed inset-y-0 right-0 z-50 flex w-[272px] flex-col border-l border-[#E7E2DA] bg-white shadow-[0_8px_40px_rgba(26,35,50,0.06)] transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:shadow-none", sidebarOpen ? "translate-x-0" : "translate-x-full")}>
         <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[#E7E2DA] px-5">
-          <Link href="/admin" onClick={closeSidebar} className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#194342] shadow-sm"><span className="text-base font-bold text-[#DBE7C1]">خ</span></div>
-            <div><p className="text-[13px] font-bold text-[#194342]">{isTeacher ? "پنل معلم" : "پنل مدیریت"}</p><p className="mt-0.5 text-[10px] text-[#667085]">دبیرستان شاهد حضرت خدیجه (س)</p></div>
-          </Link>
+          {canViewDashboard ? (
+            <Link href="/admin" onClick={closeSidebar} className="flex items-center gap-3">{brandContent}</Link>
+          ) : (
+            <div className="flex items-center gap-3">{brandContent}</div>
+          )}
           <button type="button" aria-label="بستن منو" onClick={closeSidebar} className="flex h-8 w-8 items-center justify-center rounded-lg text-[#667085] transition-colors hover:bg-[#F1F5E8] hover:text-[#194342] lg:hidden"><X className="h-4 w-4" /></button>
         </div>
         <nav className="scrollbar-hide flex-1 overflow-y-auto px-3 py-4">
+          {!hasVisibleNavigation && <p className="rounded-[10px] bg-[#FAF8F5] px-3 py-3 text-xs leading-6 text-[#667085]">دسترسی مدیریتی برای این حساب تعریف نشده است.</p>}
           {visibleGroups.map((group, groupIndex) => <div key={group.label ?? `group-${groupIndex}`} className={cn(groupIndex > 0 && "mt-5 border-t border-[#EEEAE3] pt-4")}>
             {group.label && <p className="mb-2 px-3 text-[10px] font-semibold tracking-wide text-[#98A2B3]">{group.label}</p>}
             <div className="space-y-0.5">{group.items.map((item) => { const active = isActive(item.href); return <Link key={item.href} href={item.href} onClick={closeSidebar} className={cn("group flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-[13px] font-medium transition-all duration-150", active ? "bg-[#F1F5E8] text-[#194342]" : "text-[#667085] hover:bg-[#FAF8F5] hover:text-[#194342]")}>
@@ -173,7 +209,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex h-[72px] items-center border-b border-[#E7E2DA] bg-[#FAF8F5]/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <button type="button" aria-label="باز کردن منو" onClick={() => setSidebarOpen(true)} className="flex h-9 w-9 items-center justify-center rounded-lg text-[#667085] transition-colors hover:bg-white hover:text-[#194342] lg:hidden"><Menu className="h-5 w-5" /></button>
-          <div className="mr-auto flex items-center gap-3"><AdminSearch /><Link href="/admin" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#667085] transition-colors hover:bg-white hover:text-[#194342]">بازگشت به مدیریت<ChevronLeft className="h-3.5 w-3.5" /></Link>{!isTeacher && <Link href="/" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#667085] transition-colors hover:bg-white hover:text-[#194342]">مشاهده سایت<ChevronLeft className="h-3.5 w-3.5" /></Link>}</div>
+          <div className="mr-auto flex items-center gap-3">{hasVisibleNavigation && <AdminSearch />}{canViewDashboard && <Link href="/admin" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#667085] transition-colors hover:bg-white hover:text-[#194342]">بازگشت به مدیریت<ChevronLeft className="h-3.5 w-3.5" /></Link>}<Link href="/" className="flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-[#667085] transition-colors hover:bg-white hover:text-[#194342]">مشاهده سایت<ChevronLeft className="h-3.5 w-3.5" /></Link></div>
         </header>
         <main className="min-w-0 p-4 sm:p-5 lg:p-7">{children}</main>
       </div>

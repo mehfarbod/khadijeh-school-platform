@@ -5,6 +5,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -44,7 +45,7 @@ export default function AdminAbsences() {
 
   const save = async () => {
     if (!form.firstName.trim() || !form.lastName.trim() || !form.grade.trim()) {
-      toast.error("نام، نام خانوادگی و پایه الزامی است.");
+      toast.error("نام، نام خانوادگی و نام کلاس الزامی است.");
       return;
     }
 
@@ -115,7 +116,7 @@ export default function AdminAbsences() {
             <thead>
               <tr className="border-b border-border/60 bg-muted/30">
                 <th className="px-4 py-3 text-right font-medium text-muted-foreground">نام</th>
-                <th className="px-4 py-3 text-right font-medium text-muted-foreground">پایه</th>
+                <th className="px-4 py-3 text-right font-medium text-muted-foreground">کلاس</th>
                 <th className="px-4 py-3 text-right font-medium text-muted-foreground">تاریخ</th>
                 <th className="px-4 py-3 text-right font-medium text-muted-foreground">عملیات</th>
               </tr>
@@ -128,7 +129,7 @@ export default function AdminAbsences() {
               ) : (
                 items.map((item) => (
                   <tr key={item.id} className="border-b border-border/30">
-                    <td className="px-4 py-3 font-medium">{item.firstName} {item.lastName}</td>
+                    <td className="px-4 py-3 font-medium"><div className="flex items-center gap-3"><SchoolEntityAvatar variant="student" alt={`تصویر ${item.firstName} ${item.lastName}`} className="h-9 w-9" /><span>{item.firstName} {item.lastName}</span></div></td>
                     <td className="px-4 py-3">{item.grade}</td>
                     <td className="px-4 py-3">{new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium" }).format(new Date(item.dateKey + "T12:00:00"))}</td>
                     <td className="px-4 py-3">
@@ -162,8 +163,8 @@ export default function AdminAbsences() {
               <Input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="mt-1" />
             </div>
             <div className="col-span-2">
-              <Label className="text-xs">پایه</Label>
-              <Input value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} className="mt-1" placeholder="مثلاً دهم تجربی" />
+              <Label className="text-xs">نام کلاس</Label>
+              <Input value={form.grade} onChange={(e) => setForm({ ...form, grade: e.target.value })} className="mt-1" placeholder="مثلاً الف" />
             </div>
           </div>
           <DialogFooter>

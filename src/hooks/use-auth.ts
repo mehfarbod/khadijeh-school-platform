@@ -7,6 +7,7 @@ type AdminUser = {
   name: string | null;
   email: string | null;
   role: string;
+  permissions: string[];
 };
 
 type PasswordSessionState = {

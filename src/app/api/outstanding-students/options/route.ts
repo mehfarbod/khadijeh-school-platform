@@ -14,9 +14,9 @@ export async function GET() {
 
     const [classes, students] = await Promise.all([
       prisma.class.findMany({
-        where: { academicYearId: currentYear.id, isActive: true },
+        where: { academicYearId: currentYear.id, isActive: true, academicField: { not: null } },
         orderBy: [{ grade: "asc" }, { name: "asc" }],
-        select: { id: true, grade: true, name: true },
+        select: { id: true, grade: true, academicField: true, name: true },
       }),
       prisma.student.findMany({
         where: { isActive: true, enrollments: { some: { academicYearId: currentYear.id } } },

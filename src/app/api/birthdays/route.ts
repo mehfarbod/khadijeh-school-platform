@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth/authorization";
 import { getCurrentStudentEnrollment } from "@/lib/student-current-grade";
+import { isBirthdayToday } from "@/lib/birthday-date";
 
 const createBirthdaySchema = z.object({
   firstName: z.string().trim().min(1, "نام الزامی است.").max(100),
@@ -11,12 +12,6 @@ const createBirthdaySchema = z.object({
   photo: z.string().trim().max(2000).nullable().optional(),
   isVisible: z.boolean().optional(),
 });
-
-function isTodayBirthday(value: Date | null) {
-  if (!value) return false;
-  const now = new Date();
-  return value.getMonth() === now.getMonth() && value.getDate() === now.getDate();
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -27,7 +22,7 @@ export async function GET(request: NextRequest) {
       await requirePermission("birthdays.manage");
     }
 
-    const [students, manual] = await Promise.all([
+    const [students, staff, manual] = await Promise.all([
       prisma.student.findMany({
         where: {
           isActive: true,
@@ -51,14 +46,29 @@ export async function GET(request: NextRequest) {
         },
         orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       }),
+      activeOnly
+        ? prisma.staff.findMany({
+            where: {
+              isActive: true,
+              birthDate: { not: null },
+            },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              birthDate: true,
+            },
+            orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+          })
+        : Promise.resolve([]),
       prisma.birthday.findMany({
-        where: activeOnly ? { isVisible: true } : undefined,
+        where: activeOnly ? { isVisible: true, studentId: null } : undefined,
         orderBy: { birthday: "asc" },
       }),
     ]);
 
     const studentBirthdays = students
-      .filter((student) => !activeOnly || isTodayBirthday(student.birthday))
+      .filter((student) => !activeOnly || isBirthdayToday(student.birthday))
       .map((student) => {
         const enrollment = getCurrentStudentEnrollment(student.enrollments);
 
@@ -84,8 +94,18 @@ export async function GET(request: NextRequest) {
         };
       });
 
+    const staffBirthdays = staff
+      .filter((member) => isBirthdayToday(member.birthDate))
+      .map((member) => ({
+        id: member.id,
+        type: "staff" as const,
+        firstName: member.firstName,
+        lastName: member.lastName,
+        grade: "کادر مدرسه",
+      }));
+
     const manualBirthdays = manual
-      .filter((item) => !activeOnly || isTodayBirthday(
+      .filter((item) => !activeOnly || isBirthdayToday(
         item.birthday ? new Date(item.birthday) : null,
       ))
       .map((item) => {
@@ -111,7 +131,11 @@ export async function GET(request: NextRequest) {
         };
       });
 
-    return NextResponse.json([...studentBirthdays, ...manualBirthdays]);
+    return NextResponse.json([
+      ...studentBirthdays,
+      ...staffBirthdays,
+      ...manualBirthdays,
+    ]);
   } catch (error) {
     console.error("GET /api/birthdays error:", error);
     if (error instanceof Error && error.message === "UNAUTHORIZED")

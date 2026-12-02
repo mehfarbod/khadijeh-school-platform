@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
-import { LockKeyhole, UserRound } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 
 import { getAuthenticatedStudent } from "@/lib/auth/student-session";
 import { getCurrentStudentEnrollment } from "@/lib/student-current-grade";
 import { getPersianGradeName } from "@/lib/persian";
 import StudentPortalShell from "@/components/student/StudentPortalShell";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 
 export const metadata = {
   title: "پروفایل دانش‌آموز | دبیرستان شاهد حضرت خدیجه (ص)",
@@ -35,9 +36,7 @@ export default async function StudentProfilePage() {
     <StudentPortalShell title="پروفایل" description="اطلاعات شخصی، تحصیلی و اطلاعات تماس">
       <section className="rounded-2xl border border-[#E7E2DA] bg-white p-5 shadow-[0_10px_35px_rgba(26,35,50,0.05)] sm:p-6">
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#194342] text-[#DBE7C1]">
-            <UserRound className="h-6 w-6" strokeWidth={1.8} />
-          </div>
+          <SchoolEntityAvatar variant="student" alt={`تصویر ${student.firstName} ${student.lastName}`} className="h-12 w-12 ring-[#DBE7C1]" />
           <div>
             <p className="text-xs text-[#98A2B3]">حساب دانش‌آموزی</p>
             <h2 className="mt-1 text-lg font-bold text-[#1A2332]">{student.firstName} {student.lastName}</h2>

@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import { getCurrentStudentEnrollment } from "@/lib/student-current-grade";
 import {
   AlertDialog,
@@ -305,9 +306,9 @@ export default function AdminInactiveStudents() {
                       className="border-b border-border/30 last:border-0"
                     >
                       <td className="px-4 py-4">
-                        <div className="font-medium">
-                          {student.firstName}{" "}
-                          {student.lastName}
+                        <div className="flex items-center gap-3 font-medium">
+                          <SchoolEntityAvatar variant="student" alt={`تصویر ${student.firstName} ${student.lastName}`} className="h-9 w-9" />
+                          <span>{student.firstName} {student.lastName}</span>
                         </div>
                       </td>
 

@@ -33,6 +33,9 @@ export const PERMISSIONS = [
 
   { key: "messages.view", name: "مشاهده پیام‌ها", group: "ارتباطات" },
   { key: "messages.manage", name: "مدیریت پیام‌ها", group: "ارتباطات" },
+  { key: "messages.management.view", name: "دسترسی به پیام‌های مدیریت", group: "ارتباطات" },
+  { key: "messages.deputy.view", name: "دسترسی به پیام‌های معاونت", group: "ارتباطات" },
+  { key: "messages.education.view", name: "دسترسی به پیام‌های کادر آموزشی", group: "ارتباطات" },
 
   { key: "programs.manage", name: "مدیریت برنامه‌های آموزشی", group: "آموزش" },
   { key: "videos.view", name: "مشاهده ویدیوهای آموزشی", group: "آموزش" },
@@ -67,6 +70,7 @@ export const ROLE_DEFAULT_PERMISSION_KEYS: Record<string, PermissionKey[]> = {
     "announcements.view", "announcements.manage",
     "top_students.manage", "birthdays.manage",
     "messages.view", "messages.manage",
+    "messages.management.view", "messages.deputy.view", "messages.education.view",
     "programs.manage",
     "videos.view", "videos.create", "videos.edit_own", "videos.delete_own",
   ],

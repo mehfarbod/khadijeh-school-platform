@@ -6,7 +6,9 @@ import { hashStudentPassword } from "@/lib/auth/student-password";
 import {
   iranianMobileSchema,
   iranianNationalIdSchema,
+  optionalJalaliBirthdaySchema,
 } from "@/lib/validation/student";
+import { jalaliToGregorian } from "@/lib/date/jalali";
 import {
   adminPasswordSchema,
   validatePermanentAdminPassword,
@@ -77,6 +79,8 @@ const createStaffSchema = z.object({
     .nullable()
     .optional(),
 
+  birthDate: optionalJalaliBirthdaySchema,
+
   isActive: z.boolean().optional(),
   temporaryPassword: adminPasswordSchema,
 });
@@ -114,11 +118,20 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(staff);
   } catch (error) {
-    console.error("Staff listing failed internally.");
+    const message = error instanceof Error ? error.message : "";
+    const status = message === "UNAUTHORIZED" ? 401 : message === "FORBIDDEN" ? 403 : 500;
+    if (status === 500) console.error("Staff listing failed internally.");
 
     return NextResponse.json(
-      { error: "خطا در دریافت اطلاعات کادر مدرسه" },
-      { status: 500 }
+      {
+        error:
+          status === 401
+            ? "ابتدا وارد حساب کاربری خود شوید."
+            : status === 403
+              ? "شما مجوز مشاهده اطلاعات کادر مدرسه را ندارید."
+              : "خطا در دریافت اطلاعات کادر مدرسه",
+      },
+      { status },
     );
   }
 }
@@ -136,7 +149,7 @@ export async function POST(request: NextRequest) {
     if (!result.success) {
       return NextResponse.json(
         {
-          error: "اطلاعات واردشده معتبر نیست.",
+          error: result.error.issues[0]?.message ?? "اطلاعات واردشده معتبر نیست.",
           details: result.error.flatten().fieldErrors,
         },
         { status: 400 }
@@ -154,6 +167,9 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await hashStudentPassword(data.temporaryPassword);
     const isActive = data.isActive ?? true;
+    const birthDate = data.birthDate
+      ? new Date(jalaliToGregorian(data.birthDate))
+      : null;
 
     const staff = await prisma.staff.create({
       data: {
@@ -168,6 +184,7 @@ export async function POST(request: NextRequest) {
         photo: data.photo || null,
         phone: data.phone,
         email: data.email || null,
+        birthDate,
         isActive,
         user: {
           create: {

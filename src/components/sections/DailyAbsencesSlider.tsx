@@ -5,11 +5,9 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import StudentIllustrationPlaceholder from "@/components/ui/StudentIllustrationPlaceholder";
 
 type DailyAbsence = {
-  id: string;
   firstName: string;
   lastName: string;
-  grade: string;
-  dateKey: string;
+  className: string;
 };
 
 export default function DailyAbsencesSlider({
@@ -67,7 +65,7 @@ export default function DailyAbsencesSlider({
         >
           {absences.map((student) => (
             <article
-              key={student.id}
+              key={`${student.firstName}|${student.lastName}|${student.className}`}
               className="w-[360px] shrink-0 rounded-2xl border border-[#DBE7C1] bg-[#FAF8F3] p-5"
             >
               <div className="flex items-center gap-4" dir="rtl">
@@ -77,12 +75,7 @@ export default function DailyAbsencesSlider({
                   <h3 className="text-sm font-bold text-[#1F2933]">
                     {student.firstName} {student.lastName}
                   </h3>
-                  <p className="mt-1 text-xs text-[#667085]">{student.grade}</p>
-                  <p className="mt-1 text-[11px] text-[#98A2B3]">
-                    {new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-                      dateStyle: "medium",
-                    }).format(new Date(student.dateKey + "T12:00:00"))}
-                  </p>
+                  <p className="mt-1 text-xs text-[#667085]">کلاس {student.className}</p>
                 </div>
               </div>
             </article>

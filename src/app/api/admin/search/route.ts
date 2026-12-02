@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/auth/authorization";
-import { getCurrentSession, hasPermission } from "@/lib/auth/authorization";
+import {
+  getEffectivePermissionKeys,
+  hasPermission,
+  requireRole,
+} from "@/lib/auth/authorization";
+import { resolveMessageDepartmentAccess } from "@/lib/auth/message-permissions";
 
 type AdminSearchResult = {
   type: string;
@@ -23,7 +27,6 @@ const resources = [
   ["videos.view", "ویدیوی آموزشی", "videos"],
   ["top_students.manage", "دانش‌آموز برتر", "top-students"],
   ["birthdays.manage", "تولد", "birthdays"],
-  ["messages.view", "پیام", "messages"],
 ] as const;
 
 function normalizeQuery(value: string) {
@@ -55,11 +58,18 @@ function errorResponse(error: unknown) {
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getCurrentSession();
-
-    if (!session?.user?.id) {
-      throw new Error("UNAUTHORIZED");
-    }
+    const session = await requireRole([
+      "SUPER_ADMIN",
+      "SCHOOL_ADMIN",
+      "CONTENT_MANAGER",
+      "TEACHER",
+      "STAFF",
+    ]);
+    const effectivePermissions = await getEffectivePermissionKeys(session.user.id);
+    const messageAccess = resolveMessageDepartmentAccess(
+      effectivePermissions,
+      session.user.role,
+    );
 
     const query = normalizeQuery(new URL(request.url).searchParams.get("q") ?? "");
 
@@ -281,9 +291,14 @@ export async function GET(request: NextRequest) {
       })));
     }
 
-    if (allowed.has("messages.view")) {
+    if (messageAccess.unrestricted || messageAccess.departments.length > 0) {
       const rows = await prisma.contactMessage.findMany({
-        where: { OR: [...contains("name"), ...contains("phone"), ...contains("email"), ...contains("subject"), ...contains("message")] },
+        where: {
+          ...(messageAccess.unrestricted
+            ? {}
+            : { department: { in: messageAccess.departments } }),
+          OR: [...contains("name"), ...contains("phone"), ...contains("email"), ...contains("subject"), ...contains("message")],
+        },
         select: { id: true, name: true, subject: true, isRead: true },
         orderBy: { createdAt: "desc" },
         take: 6,

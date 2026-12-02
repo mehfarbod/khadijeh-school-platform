@@ -5,6 +5,10 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 import WitnessPointsTable from "@/components/registration/WitnessPointsTable";
 import { isValidJalaliDate, normalizeDigits } from "@/lib/date/jalali";
+import {
+  isValidOptionalIranianPostalCode,
+  normalizeIranianPostalCode,
+} from "@/lib/validation/postal-code";
 
 const DRAFT_KEY = "khadijeh-admission-registration-draft-v2";
 
@@ -34,6 +38,7 @@ type Draft = {
     motherPhone: string;
     address: string;
     landlinePhone: string;
+    postalCode: string;
     description: string;
   };
   witnessPoints: Record<string, number>;
@@ -109,6 +114,7 @@ const emptyForm: Draft["form"] = {
   motherPhone: "",
   address: "",
   landlinePhone: "",
+  postalCode: "",
   description: "",
 };
 
@@ -191,6 +197,9 @@ export default function RegistrationForm() {
 
     if (!form.address.trim()) next.address = "آدرس الزامی است.";
     if (landline && !/^0\d{9,10}$/.test(landline)) next.landlinePhone = "شماره تلفن ثابت معتبر نیست.";
+    if (!isValidOptionalIranianPostalCode(form.postalCode)) {
+      next.postalCode = "کد پستی باید دقیقاً ۱۰ رقم باشد.";
+    }
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -243,6 +252,7 @@ export default function RegistrationForm() {
           motherMobile: normalizePhone(form.motherPhone),
           address: form.address.trim(),
           landline: normalizePhone(form.landlinePhone),
+          postalCode: normalizeIranianPostalCode(form.postalCode) || null,
           description: form.description.trim() || null,
           witnessPoints,
           witnessTotalScore: totalScore,
@@ -251,7 +261,7 @@ export default function RegistrationForm() {
 
       const result = await response.json();
       if (!response.ok) {
-        if (result.error === "این کد ملی قبلاً در سیستم مدرسه ثبت شده است.") {
+        if (response.status === 409) {
           setErrors((previous) => ({ ...previous, nationalId: result.error }));
           setStep(1);
         } else {
@@ -375,6 +385,7 @@ export default function RegistrationForm() {
                 {errors.address && <p className="mt-2 text-xs text-red-600">{errors.address}</p>}
               </div>
               <Field label="تلفن منزل" value={form.landlinePhone} onChange={(v) => updateForm("landlinePhone", v)} error={errors.landlinePhone} inputMode="tel" />
+              <Field label="کد پستی" value={form.postalCode} onChange={(v) => updateForm("postalCode", v)} error={errors.postalCode} placeholder="کد پستی ۱۰ رقمی" inputMode="numeric" />
               <div>
                 <label className="mb-2 block text-sm font-medium text-[#194342]">توضیحات</label>
                 <textarea value={form.description} onChange={(event) => updateForm("description", event.target.value)} rows={3} className="w-full rounded-xl border border-[#194342]/15 bg-[#FAF8F3] px-4 py-3 text-sm outline-none focus:border-[#194342]" placeholder="در صورت نیاز توضیحات تکمیلی" />

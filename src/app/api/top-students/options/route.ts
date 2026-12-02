@@ -12,9 +12,9 @@ export async function GET() {
         select: { id: true, title: true, isCurrent: true },
       }),
       prisma.class.findMany({
-        where: { isActive: true },
+        where: { isActive: true, academicField: { not: null } },
         orderBy: [{ academicYear: { title: "desc" } }, { grade: "asc" }, { name: "asc" }],
-        select: { id: true, academicYearId: true, grade: true, name: true },
+        select: { id: true, academicYearId: true, grade: true, academicField: true, name: true },
       }),
       prisma.student.findMany({
         where: {

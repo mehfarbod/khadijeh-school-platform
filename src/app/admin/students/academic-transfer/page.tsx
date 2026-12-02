@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { formatAcademicField, type AcademicFieldValue } from "@/lib/academic-fields";
 
 interface AcademicYear {
   id: string;
@@ -15,6 +16,7 @@ interface SchoolClass {
   id: string;
   academicYearId: string;
   grade: string;
+  academicField: AcademicFieldValue | null;
   name: string;
   isActive: boolean;
 }
@@ -226,7 +228,7 @@ export default function AcademicTransferPage() {
               کلاس مقصد
               <select value={targetClassId} onChange={(event) => setTargetClassId(event.target.value)} disabled={loadingClasses || !targetYearId} className="h-11 w-full rounded-xl border border-[#D9D3CA] bg-white px-3 text-sm outline-none disabled:bg-[#F7F5F2] focus:border-[#194342]">
                 <option value="">{loadingClasses ? "در حال دریافت..." : "انتخاب کلاس"}</option>
-                {targetClasses.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>)}
+                {targetClasses.map((schoolClass) => <option key={schoolClass.id} value={schoolClass.id} disabled={!schoolClass.academicField}>{formatAcademicField(schoolClass.academicField)} — {schoolClass.name}</option>)}
               </select>
             </label>
           </div>

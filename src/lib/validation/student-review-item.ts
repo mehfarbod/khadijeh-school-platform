@@ -22,10 +22,12 @@ export const studentReviewItemSchema = z
       .min(1, "انتخاب دانش‌آموز الزامی است."),
     type: studentReviewItemTypeSchema,
     title: z
-      .string()
-      .trim()
-      .min(1, "عنوان الزامی است.")
-      .max(200, "عنوان بیش از حد طولانی است."),
+      .union([
+        z.string().trim().max(200, "عنوان بیش از حد طولانی است."),
+        z.null(),
+      ])
+      .optional()
+      .transform((value) => value ?? ""),
     description: z
       .string()
       .trim()
@@ -37,3 +39,22 @@ export const studentReviewItemSchema = z
     isVisible: z.boolean().default(true),
   })
   .strict();
+
+export const studentReviewItemWriteSchema = studentReviewItemSchema.superRefine(
+  (item, context) => {
+    if (item.type === "ATTENDANCE") {
+      context.addIssue({
+        code: "custom",
+        path: ["type"],
+        message: "ثبت روزانه حضور در این بخش انجام نمی‌شود.",
+      });
+    }
+    if (item.type === "ABSENCE" && !item.occurredAt) {
+      context.addIssue({
+        code: "custom",
+        path: ["occurredAt"],
+        message: "تاریخ غیبت الزامی است.",
+      });
+    }
+  },
+);

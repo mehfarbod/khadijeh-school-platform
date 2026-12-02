@@ -76,8 +76,7 @@ function ContactMainContent() {
     const message = String(formData.get("message") ?? "").trim();
     if (!department) nextErrors.department = "لطفاً مقصد پیام را انتخاب کنید.";
     if (name && name.length < 2) nextErrors.fullName = "نام و نام خانوادگی معتبر نیست.";
-    if (!phone) nextErrors.phone = "شماره تماس الزامی است.";
-    else if (!/^09\d{9}$/.test(phone)) nextErrors.phone = "شماره تلفن همراه معتبر نیست.";
+    if (phone && !/^09\d{9}$/.test(phone)) nextErrors.phone = "شماره تلفن همراه معتبر نیست.";
     if (!subject) nextErrors.subject = "موضوع پیام را انتخاب کنید.";
     if (!message) nextErrors.message = "متن پیام الزامی است.";
     else if (message.length < 5) nextErrors.message = "متن پیام باید حداقل ۵ کاراکتر باشد.";
@@ -92,7 +91,7 @@ function ContactMainContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          phone,
+          phone: phone || null,
           department,
           subject,
           message,
@@ -256,15 +255,14 @@ function ContactMainContent() {
                       htmlFor="phone"
                       className="mb-2 block text-[12px] font-medium text-[#194342]"
                     >
-                      شماره تماس
+                      شماره تلفن همراه (اختیاری)
                     </label>
 
                     <input
                       id="phone"
                       name="phone"
                       type="tel"
-                      required
-                      placeholder="شماره تماس"
+                      placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷"
                       className="h-11 w-full rounded-[11px] border border-[#DCE5D4] bg-[#FAF8F3] px-3.5 text-[12px] text-[#1F2933] outline-none transition-colors placeholder:text-[#98A2B3] focus:border-[#194342]"
                     />
                     {errors.phone && <p className="mt-1.5 text-[11.5px] text-red-500">{errors.phone}</p>}

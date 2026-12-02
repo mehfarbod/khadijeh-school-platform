@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
       const source = await tx.studentEnrollment.findMany({ where: { academicYearId: data.sourceAcademicYearId, studentId: { in: data.decisions.map((item) => item.studentId) } }, select: { studentId: true, grade: true } });
       if (source.length !== data.decisions.length) throw new Error("SOURCE_ENROLLMENT_NOT_FOUND");
       const sourceByStudent = new Map(source.map((item) => [item.studentId, item]));
-      const targetClasses = await tx.class.findMany({ where: { id: { in: data.decisions.map((item) => item.targetClassId) }, academicYearId: data.targetAcademicYearId, isActive: true }, select: { id: true, grade: true, name: true } });
+      const targetClasses = await tx.class.findMany({ where: { id: { in: data.decisions.map((item) => item.targetClassId) }, academicYearId: data.targetAcademicYearId, isActive: true, academicField: { not: null } }, select: { id: true, grade: true, name: true } });
       if (targetClasses.length !== new Set(data.decisions.map((item) => item.targetClassId)).size) throw new Error("TARGET_CLASS_NOT_FOUND");
       const targetClassById = new Map(targetClasses.map((item) => [item.id, item]));
       const existing = await tx.studentEnrollment.findMany({ where: { academicYearId: data.targetAcademicYearId, studentId: { in: data.decisions.map((item) => item.studentId) } }, select: { studentId: true } });

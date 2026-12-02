@@ -166,7 +166,9 @@ export default async function StudentReviewItemsPage({ searchParams }: PageProps
                           {statusLabels[status] ?? "نامشخص"}
                         </span>
                       </div>
-                      <h2 className="mt-2 font-semibold text-[#1A2332]">{item.title}</h2>
+                      <h2 className="mt-2 font-semibold text-[#1A2332]">
+                        {item.title || typeLabels[item.type as keyof typeof typeLabels]}
+                      </h2>
                       {item.description ? (
                         <div className="mt-3 rounded-xl bg-[#FAF8F5] p-3">
                           <p className="text-[10px] font-semibold text-[#98A2B3]">توضیحات مدرسه</p>

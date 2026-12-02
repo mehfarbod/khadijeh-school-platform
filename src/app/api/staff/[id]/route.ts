@@ -5,7 +5,9 @@ import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import {
   iranianMobileSchema,
   iranianNationalIdSchema,
+  optionalJalaliBirthdaySchema,
 } from "@/lib/validation/student";
+import { jalaliToGregorian } from "@/lib/date/jalali";
 import { canManageAccount } from "@/lib/auth/admin-account-policy";
 import { invalidateOutstandingAdminRecoveryOtps } from "@/lib/auth/admin-recovery-state";
 
@@ -85,6 +87,8 @@ const updateStaffSchema = z.object({
     .nullable()
     .optional(),
 
+  birthDate: optionalJalaliBirthdaySchema,
+
   isActive: z.boolean().optional(),
 });
 
@@ -104,7 +108,7 @@ export async function PATCH(
     if (!result.success) {
       return NextResponse.json(
         {
-          error: "اطلاعات واردشده معتبر نیست.",
+          error: result.error.issues[0]?.message ?? "اطلاعات واردشده معتبر نیست.",
           details: result.error.flatten().fieldErrors,
         },
         { status: 400 }
@@ -112,6 +116,11 @@ export async function PATCH(
     }
 
     const data = result.data;
+    const birthDate = data.birthDate !== undefined
+      ? data.birthDate
+        ? new Date(jalaliToGregorian(data.birthDate))
+        : null
+      : undefined;
 
     const existing = await prisma.staff.findUnique({
       where: { id },
@@ -174,6 +183,9 @@ export async function PATCH(
         }),
         ...(data.email !== undefined && {
           email: data.email || null,
+        }),
+        ...(birthDate !== undefined && {
+          birthDate,
         }),
         ...(data.isActive !== undefined && {
           isActive: data.isActive,

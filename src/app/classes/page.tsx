@@ -1,9 +1,10 @@
 import { School } from "lucide-react";
 import Header from "@/components/layout/Header";
 import CoursesFooter from "@/components/courses/CoursesFooter";
+import PublicClassCard from "@/components/classes/PublicClassCard";
 import { formatPersianGrade } from "@/lib/persian";
 import { prisma } from "@/lib/prisma";
-import StudentIllustrationPlaceholder from "@/components/ui/StudentIllustrationPlaceholder";
+import { formatAcademicField } from "@/lib/academic-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function ClassesPage() {
         select: {
           id: true,
           grade: true,
+          academicField: true,
           name: true,
           enrollments: {
             where: { student: { isActive: true } },
@@ -54,32 +56,13 @@ export default async function ClassesPage() {
           {currentYear?.classes.length ? (
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
               {currentYear.classes.map((schoolClass) => (
-                <article key={schoolClass.id} className="rounded-2xl border border-[#DBE7C1] bg-white p-5">
-                  <p className="text-xs font-semibold text-[#667085]">{formatPersianGrade(schoolClass.grade)}</p>
-                  <h2 className="mt-2 text-base font-bold text-[#194342]">کلاس {schoolClass.name}</h2>
-                  {schoolClass.enrollments.length ? (
-                    <ul className="mt-4 divide-y divide-[#EEEAE3] border-t border-[#EEEAE3]">
-                      {schoolClass.enrollments.map((enrollment, index) => (
-                        <li
-                          key={`${enrollment.student.firstName}-${enrollment.student.lastName}-${index}`}
-                          className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                        >
-                          <span className="flex items-center gap-3 font-semibold text-[#1F2933]">
-                            <StudentIllustrationPlaceholder variant="class-list" className="w-10 rounded-xl" />
-                            <span>{enrollment.student.firstName} {enrollment.student.lastName}</span>
-                          </span>
-                          <span className="rounded-full border border-[#CFE4C4] bg-[#F1F8ED] px-2.5 py-1 text-[11px] font-semibold text-[#27745A]">
-                            ثبت‌نام تأیید شده
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-4 border-t border-[#EEEAE3] pt-4 text-xs text-[#98A2B3]">
-                      دانش‌آموز تأییدشده‌ای در این کلاس ثبت نشده است.
-                    </p>
-                  )}
-                </article>
+                <PublicClassCard
+                  key={schoolClass.id}
+                  name={schoolClass.name}
+                  gradeLabel={formatPersianGrade(schoolClass.grade) ?? "پایه نامشخص"}
+                  academicFieldLabel={formatAcademicField(schoolClass.academicField)}
+                  students={schoolClass.enrollments.map((enrollment) => enrollment.student)}
+                />
               ))}
             </div>
           ) : (

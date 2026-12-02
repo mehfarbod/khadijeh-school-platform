@@ -1,18 +1,22 @@
-import IllustrationPlaceholder, {
-  type IllustrationPlaceholderVariant,
-} from "@/components/ui/IllustrationPlaceholder";
+import SchoolEntityAvatar from "@/components/ui/SchoolEntityAvatar";
 import { cn } from "@/lib/utils";
 
 type StudentIllustrationVariant = "top" | "outstanding" | "birthday" | "absence" | "class-list";
 
-const variants: Record<StudentIllustrationVariant, IllustrationPlaceholderVariant> = {
-  top: "student-top",
-  outstanding: "student-outstanding",
-  birthday: "student-birthday",
-  absence: "student-absence",
-  "class-list": "student-class-list",
+const altText: Record<StudentIllustrationVariant, string> = {
+  top: "تصویر دانش‌آموز برتر",
+  outstanding: "تصویر دانش‌آموز ممتاز",
+  birthday: "تصویر تولد دانش‌آموز",
+  absence: "تصویر دانش‌آموز",
+  "class-list": "تصویر دانش‌آموز کلاس",
 };
 
 export default function StudentIllustrationPlaceholder({ variant, className }: { variant: StudentIllustrationVariant; className?: string }) {
-  return <IllustrationPlaceholder variant={variants[variant]} className={cn("w-16 rounded-2xl", className)} />;
+  return (
+    <SchoolEntityAvatar
+      variant="student"
+      alt={altText[variant]}
+      className={cn("w-16", className)}
+    />
+  );
 }
