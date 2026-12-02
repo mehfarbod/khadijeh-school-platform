@@ -11,6 +11,7 @@ type Settings = {
   email: string | null;
   address: string | null;
   eitaaUrl: string | null;
+  shadUrl: string | null;
   baleUrl: string | null;
   skyroomUrl: string | null;
 };
@@ -23,12 +24,14 @@ const fallback: Settings = {
   email: "info@khadijeh-school.ir",
   address: "تهران، خیابان آموزش، کوچه مدرسه",
   eitaaUrl: null,
+  shadUrl: null,
   baleUrl: null,
   skyroomUrl: null,
 };
 
 const socialLogoSrc: Record<string, string> = {
   "ایتا": "https://raw.githubusercontent.com/aasaam/brand-icons/master/svg/ir_eitaa.svg",
+  "شاد": "https://static.cdnlogo.com/logos/n/47/n-a.svg",
   "بله": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/bale.svg",
 };
 
@@ -56,6 +59,7 @@ export default function FooterClient() {
           email: data.email ?? fallback.email,
           address: data.address ?? fallback.address,
           eitaaUrl: data.eitaaUrl ?? fallback.eitaaUrl,
+          shadUrl: data.shadUrl ?? fallback.shadUrl,
           baleUrl: data.baleUrl ?? fallback.baleUrl,
           skyroomUrl: data.skyroomUrl ?? fallback.skyroomUrl,
         });
@@ -73,6 +77,7 @@ export default function FooterClient() {
 
   const socials = [
     ["ایتا", settings.eitaaUrl],
+    ["شاد", settings.shadUrl],
     ["بله", settings.baleUrl],
     ["اسکای‌روم", settings.skyroomUrl],
   ].filter(([, url]) => Boolean(url)) as [string, string][];

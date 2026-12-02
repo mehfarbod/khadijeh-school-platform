@@ -348,7 +348,8 @@ model ScientificGroupMinute {
   groupId           String
   title             String
   heldOn            DateTime?
-  content           String
+  content           String?
+  imageUrls         String[]        @default([])
   topics            String?
   decisions         String?
   followUpActions   String?
@@ -387,6 +388,7 @@ model OutstandingStudent {
   studentId      String
   academicYearId String
   semester       OutstandingSemester
+  gpa            Decimal?            @db.Decimal(5, 2)
   isPublished    Boolean             @default(false)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
@@ -638,11 +640,12 @@ model SchoolGroupPublication {
   id           String                       @id @default(cuid())
   programId    String
   type         SchoolGroupPublicationType
-  title        String
+  title        String?
   heldOn       DateTime?
   topics       String?
   decisions    String?
-  content      String
+  content      String?
+  imageUrls    String[]                     @default([])
   status       SchoolGroupPublicationStatus @default(DRAFT)
   displayOrder Int                          @default(0)
   createdAt    DateTime                     @default(now())
@@ -670,6 +673,7 @@ model WeeklySchedule {
 model WeeklyScheduleEntry {
   id         String   @id @default(cuid())
   scheduleId String
+  classId    String?
   className  String
   day        String
   startTime  String
@@ -680,9 +684,11 @@ model WeeklyScheduleEntry {
   updatedAt  DateTime @updatedAt
 
   schedule WeeklySchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  class    Class?         @relation(fields: [classId], references: [id], onDelete: SetNull)
 
-  @@unique([scheduleId, className, day, startTime])
+  @@unique([scheduleId, classId, day, startTime])
   @@index([scheduleId])
+  @@index([classId])
   @@index([className])
   @@index([day])
 }
@@ -702,6 +708,7 @@ model ExamSchedule {
 model ExamScheduleEntry {
   id         String   @id @default(cuid())
   scheduleId String
+  classId    String?
   subject    String
   date       String
   time       String?
@@ -711,8 +718,10 @@ model ExamScheduleEntry {
   updatedAt  DateTime @updatedAt
 
   schedule ExamSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  class    Class?       @relation(fields: [classId], references: [id], onDelete: SetNull)
 
   @@index([scheduleId])
+  @@index([classId])
   @@index([grade])
   @@index([date])
 }
@@ -849,6 +858,8 @@ model Class {
   enrollments        StudentEnrollment[]
   teacherAssignments TeacherClassAssignment[]
   subjectAssignments ClassSubject[]
+  weeklyScheduleEntries WeeklyScheduleEntry[]
+  examScheduleEntries   ExamScheduleEntry[]
 
   @@unique([academicYearId, grade, name])
   @@index([academicYearId])
@@ -1008,6 +1019,7 @@ model SchoolSettings {
   mapUrl              String?
   namAddressUrl       String?
   eitaaUrl            String?
+  shadUrl             String?
   baleUrl             String?
   skyroomUrl          String?
   schoolStatusEnabled Boolean  @default(false)

@@ -6,11 +6,12 @@ import { normalizeImageReference } from "@/lib/media/image-reference";
 import { promotePendingImage, rollbackPromotedImage } from "@/lib/media/image-storage";
 
 const entrySchema = z.object({
+  academicYearId: z.string().trim().min(1, "سال تحصیلی الزامی است."),
+  classId: z.string().trim().min(1, "انتخاب کلاس الزامی است."),
   subject: z.string().trim().min(1).max(100),
   date: z.string().trim().min(1).max(30),
   time: z.string().trim().max(20).optional(),
-  grade: z.string().trim().min(1).max(50),
-  className: z.string().trim().max(100).optional(),
+  grade: z.enum(["10", "11", "12"], { message: "پایه تحصیلی معتبر نیست." }),
 });
 
 const schema = z.object({
@@ -24,12 +25,22 @@ export async function GET(request: NextRequest) {
     const params = new URL(request.url).searchParams;
     const activeOnly = params.get("activeOnly") !== "false";
     const grade = params.get("grade");
+    const classId = params.get("classId");
 
     if (!activeOnly) await requirePermission("programs.manage");
 
     const program = await prisma.educationalProgram.findUnique({
       where: { type: "exams" },
-      include: { examSchedule: { include: { entries: { orderBy: { date: "asc" } } } } },
+      include: {
+        examSchedule: {
+          include: {
+            entries: {
+              include: { class: { select: { id: true, name: true, grade: true, academicYearId: true } } },
+              orderBy: { date: "asc" },
+            },
+          },
+        },
+      },
     });
 
     if (!program) return NextResponse.json({ error: "برنامه امتحانات یافت نشد." }, { status: 404 });
@@ -38,7 +49,12 @@ export async function GET(request: NextRequest) {
     }
 
     const schedule = program.examSchedule
-      ? { ...program.examSchedule, entries: grade ? program.examSchedule.entries.filter((e) => e.grade === grade) : program.examSchedule.entries }
+      ? {
+          ...program.examSchedule,
+          entries: program.examSchedule.entries.filter(
+            (entry) => (!grade || entry.grade === grade) && (!classId || entry.classId === classId),
+          ),
+        }
       : null;
 
     return NextResponse.json({ program, schedule });
@@ -70,6 +86,20 @@ async function save(request: NextRequest) {
 
     const program = await prisma.educationalProgram.findUnique({ where: { type: "exams" } });
     if (!program) return NextResponse.json({ error: "تعریف برنامه امتحانات پیدا نشد." }, { status: 404 });
+
+    const classIds = [...new Set(parsed.data.entries.map((entry) => entry.classId))];
+    const classes = await prisma.class.findMany({
+      where: { id: { in: classIds } },
+      select: { id: true, name: true, grade: true, academicYearId: true, isActive: true },
+    });
+    const classesById = new Map(classes.map((item) => [item.id, item]));
+    const invalidClass = parsed.data.entries.some((entry) => {
+      const selectedClass = classesById.get(entry.classId);
+      return !selectedClass || !selectedClass.isActive || selectedClass.academicYearId !== entry.academicYearId || selectedClass.grade !== entry.grade;
+    });
+    if (invalidClass) {
+      return NextResponse.json({ error: "کلاس انتخاب‌شده با سال تحصیلی و پایه برنامه امتحانی مطابقت ندارد یا غیرفعال است." }, { status: 400 });
+    }
     if (imageUrl && await promotePendingImage(imageUrl, "programs")) promotedImage = imageUrl;
 
     const schedule = await prisma.$transaction(async (tx) => {
@@ -82,7 +112,11 @@ async function save(request: NextRequest) {
       await tx.examScheduleEntry.deleteMany({ where: { scheduleId: saved.id } });
       if (parsed.data.entries.length) {
         await tx.examScheduleEntry.createMany({
-          data: parsed.data.entries.map((entry) => ({ ...entry, scheduleId: saved.id })),
+          data: parsed.data.entries.map(({ academicYearId: _academicYearId, ...entry }) => ({
+            ...entry,
+            className: classesById.get(entry.classId)!.name,
+            scheduleId: saved.id,
+          })),
         });
       }
 

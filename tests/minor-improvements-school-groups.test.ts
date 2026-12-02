@@ -55,7 +55,7 @@ test("school group publication schema is additive and requires a program relatio
   assert.match(migration, /FOREIGN KEY \("programId"\) REFERENCES "EducationalProgram"/);
 });
 
-test("publication validation supports required content types and draft/published status", () => {
+test("publication validation supports optional report fields and draft/published status", () => {
   const base = { programId: "program-id", title: "عنوان محتوا", content: "متن کامل محتوا", displayOrder: 0 };
   for (const type of ["MINUTES", "REPORT", "INFORMATION"] as const) {
     for (const status of ["DRAFT", "PUBLISHED"] as const) {
@@ -63,6 +63,11 @@ test("publication validation supports required content types and draft/published
     }
   }
   assert.equal(schoolGroupPublicationCreateSchema.safeParse({ ...base, type: "OTHER", status: "PUBLISHED" }).success, false);
+  assert.equal(schoolGroupPublicationCreateSchema.safeParse({ programId: "program-id" }).success, true);
+  assert.equal(schoolGroupPublicationCreateSchema.safeParse({ programId: "program-id", title: "   ", content: "   ", topics: " ", decisions: " " }).success, true);
+  assert.equal(schoolGroupPublicationCreateSchema.safeParse({ programId: "program-id", title: "عنوان" }).success, true);
+  assert.equal(schoolGroupPublicationCreateSchema.safeParse({ programId: "program-id", heldOn: "2026-12-02T00:00:00.000Z" }).success, true);
+  assert.equal(schoolGroupPublicationCreateSchema.safeParse({ programId: "program-id", imageUrls: ["/uploads/programs/report.webp"] }).success, true);
 });
 
 test("management is permission-protected and public rendering is published-only", () => {
@@ -76,6 +81,10 @@ test("management is permission-protected and public rendering is published-only"
   assert.match(publicList, /status: "PUBLISHED"/);
   assert.match(publicList, /displayOrder: "asc"/);
   assert.match(publicList, /PAGE_SIZE = 10/);
-  assert.match(admin, /اطلاعیه جلسه آینده را در بخش رویدادها ثبت کنید/);
+  assert.match(admin, /همهٔ فیلدهای گزارش اختیاری هستند/);
+  assert.match(admin, /\/api\/uploads/);
+  assert.match(collectionRoute, /promotePendingImage/);
+  assert.match(collectionRoute, /normalizeImageReference/);
+  assert.match(itemRoute, /normalizeImageReference/);
   assert.doesNotMatch(admin, /\/api\/events/);
 });

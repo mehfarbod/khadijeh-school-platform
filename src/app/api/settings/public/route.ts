@@ -19,6 +19,7 @@ export async function GET() {
         mapUrl: true,
         namAddressUrl: true,
         eitaaUrl: true,
+        shadUrl: true,
         baleUrl: true,
         skyroomUrl: true,
         showNews: true,

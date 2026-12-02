@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth/authorization";
+import { getScientificGroupAccess } from "@/lib/auth/scientific-group-access";
 import { prisma } from "@/lib/prisma";
 
 const schema = z.object({
@@ -15,13 +16,23 @@ const schema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const admin = new URL(request.url).searchParams.get("publishedOnly") === "false";
-    if (admin) await requirePermission("programs.manage");
+    const access = admin ? await getScientificGroupAccess() : null;
+    if (admin && !access?.canManage && !access?.staffId) throw new Error("FORBIDDEN");
     const groups = await prisma.scientificGroup.findMany({
-      where: admin ? undefined : { isPublished: true },
+      where: admin
+        ? access?.canManage
+          ? undefined
+          : {
+              OR: [
+                { leaderStaffId: access?.staffId },
+                { members: { some: { staffId: access?.staffId } } },
+              ],
+            }
+        : { isPublished: true },
       orderBy: { name: "asc" },
       include: {
         leader: { select: { id: true, firstName: true, lastName: true, subject: true } },
-        members: admin ? { select: { studentId: true, staffId: true } } : false,
+        members: admin ? { select: { studentId: true, staffId: true, staff: { select: { id: true, firstName: true, lastName: true, subject: true } } } } : false,
         minutes: {
           where: admin ? undefined : { isPublished: true },
           orderBy: [{ heldOn: "desc" }, { createdAt: "desc" }],

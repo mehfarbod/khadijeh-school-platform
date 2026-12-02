@@ -6,7 +6,8 @@ import { normalizeImageReference } from "@/lib/media/image-reference";
 import { promotePendingImage, rollbackPromotedImage } from "@/lib/media/image-storage";
 
 const entrySchema = z.object({
-  className: z.string().trim().min(1).max(100),
+  academicYearId: z.string().trim().min(1, "سال تحصیلی الزامی است."),
+  classId: z.string().trim().min(1, "انتخاب کلاس الزامی است."),
   day: z.string().trim().min(1).max(30),
   startTime: z.string().trim().min(1).max(20),
   endTime: z.string().trim().max(20).optional(),
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
   try {
     const params = new URL(request.url).searchParams;
     const activeOnly = params.get("activeOnly") !== "false";
+    const classId = params.get("classId");
     const className = params.get("className");
 
     if (!activeOnly) await requirePermission("programs.manage");
@@ -32,7 +34,12 @@ export async function GET(request: NextRequest) {
       where: { type: "weekly" },
       include: {
         weeklySchedule: {
-          include: { entries: { orderBy: [{ className: "asc" }, { day: "asc" }, { startTime: "asc" }] } },
+          include: {
+            entries: {
+              include: { class: { select: { id: true, name: true, grade: true, academicYearId: true } } },
+              orderBy: [{ className: "asc" }, { day: "asc" }, { startTime: "asc" }],
+            },
+          },
         },
       },
     });
@@ -43,7 +50,14 @@ export async function GET(request: NextRequest) {
     }
 
     const schedule = program.weeklySchedule
-      ? { ...program.weeklySchedule, entries: className ? program.weeklySchedule.entries.filter((e) => e.className === className) : program.weeklySchedule.entries }
+      ? {
+          ...program.weeklySchedule,
+          entries: classId
+            ? program.weeklySchedule.entries.filter((entry) => entry.classId === classId)
+            : className
+              ? program.weeklySchedule.entries.filter((entry) => entry.className === className)
+              : program.weeklySchedule.entries,
+        }
       : null;
 
     return NextResponse.json({ program, schedule });
@@ -75,6 +89,29 @@ async function save(request: NextRequest) {
 
     const program = await prisma.educationalProgram.findUnique({ where: { type: "weekly" } });
     if (!program) return NextResponse.json({ error: "تعریف برنامه هفتگی پیدا نشد." }, { status: 404 });
+
+    const classIds = [...new Set(parsed.data.entries.map((entry) => entry.classId))];
+    const classes = await prisma.class.findMany({
+      where: { id: { in: classIds } },
+      select: { id: true, name: true, academicYearId: true, isActive: true },
+    });
+    const classesById = new Map(classes.map((item) => [item.id, item]));
+    const invalidClass = parsed.data.entries.some((entry) => {
+      const selectedClass = classesById.get(entry.classId);
+      return !selectedClass || !selectedClass.isActive || selectedClass.academicYearId !== entry.academicYearId;
+    });
+    if (invalidClass) {
+      return NextResponse.json({ error: "کلاس انتخاب‌شده با سال تحصیلی برنامه هفتگی مطابقت ندارد یا غیرفعال است." }, { status: 400 });
+    }
+
+    const duplicateSlots = new Set<string>();
+    for (const entry of parsed.data.entries) {
+      const key = `${entry.classId}:${entry.day}:${entry.startTime}`;
+      if (duplicateSlots.has(key)) {
+        return NextResponse.json({ error: "برای یک کلاس، روز و ساعت شروع تکراری ثبت شده است." }, { status: 409 });
+      }
+      duplicateSlots.add(key);
+    }
     if (imageUrl && await promotePendingImage(imageUrl, "programs")) promotedImage = imageUrl;
 
     const schedule = await prisma.$transaction(async (tx) => {
@@ -87,7 +124,11 @@ async function save(request: NextRequest) {
       await tx.weeklyScheduleEntry.deleteMany({ where: { scheduleId: saved.id } });
       if (parsed.data.entries.length) {
         await tx.weeklyScheduleEntry.createMany({
-          data: parsed.data.entries.map((entry) => ({ ...entry, scheduleId: saved.id })),
+          data: parsed.data.entries.map(({ academicYearId: _academicYearId, ...entry }) => ({
+            ...entry,
+            className: classesById.get(entry.classId)!.name,
+            scheduleId: saved.id,
+          })),
         });
       }
 

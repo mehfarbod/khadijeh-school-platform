@@ -1,4 +1,4 @@
-export const IMAGE_NAMESPACES = ["news", "gallery", "programs"] as const;
+export const IMAGE_NAMESPACES = ["news", "gallery", "programs", "scientific-groups"] as const;
 export type ImageNamespace = (typeof IMAGE_NAMESPACES)[number];
 
 const SAFE_FILENAME = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,160}\.(?:jpg|jpeg|png|webp)$/i;

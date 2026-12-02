@@ -79,9 +79,79 @@ export function resolveUploadRoot({
 
 export function requestExceedsImageLimit(request: Request) {
   const raw = request.headers.get("content-length");
-  if (!raw) return false;
+  if (raw === null) return false;
+  if (!/^\d+$/.test(raw.trim())) return true;
   const contentLength = Number(raw);
-  return Number.isFinite(contentLength) && contentLength > MAX_IMAGE_REQUEST_SIZE;
+  return !Number.isSafeInteger(contentLength) || contentLength > MAX_IMAGE_REQUEST_SIZE;
+}
+
+/**
+ * Parse multipart uploads with a hard streaming cap. Content-Length is only an
+ * early rejection hint; the byte counter is authoritative for chunked requests.
+ */
+export async function readFormDataWithinLimit(request: Request): Promise<FormData> {
+  if (requestExceedsImageLimit(request)) {
+    throw new MediaStorageError(
+      "IMAGE_REQUEST_TOO_LARGE",
+      413,
+      "حجم درخواست بیش از حد مجاز است.",
+    );
+  }
+
+  const reader = request.body?.getReader();
+  if (!reader) {
+    throw new MediaStorageError(
+      "EMPTY_IMAGE_REQUEST",
+      400,
+      "درخواست بارگذاری تصویر خالی است.",
+    );
+  }
+
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_IMAGE_REQUEST_SIZE) {
+        await reader.cancel().catch(() => undefined);
+        throw new MediaStorageError(
+          "IMAGE_REQUEST_TOO_LARGE",
+          413,
+          "حجم درخواست بیش از حد مجاز است.",
+        );
+      }
+
+      chunks.push(Buffer.from(value));
+    }
+  } catch (error) {
+    if (error instanceof MediaStorageError) throw error;
+    throw new MediaStorageError(
+      "IMAGE_REQUEST_READ_FAILED",
+      400,
+      "خواندن درخواست بارگذاری تصویر انجام نشد.",
+    );
+  } finally {
+    reader.releaseLock();
+  }
+
+  try {
+    const boundedBody = Buffer.concat(chunks);
+    return await new Request(request.url, {
+      method: "POST",
+      headers: request.headers,
+      body: boundedBody,
+    }).formData();
+  } catch {
+    throw new MediaStorageError(
+      "INVALID_MULTIPART_REQUEST",
+      400,
+      "ساختار درخواست بارگذاری تصویر معتبر نیست.",
+    );
+  }
 }
 
 export async function validateImageFile(file: File) {

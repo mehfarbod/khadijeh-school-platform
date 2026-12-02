@@ -90,6 +90,8 @@ const sidebarGroups: SidebarGroup[] = [
       { label: "آموزش خانواده", href: "/admin/programs?tab=family-counseling", icon: Users },
       { label: "انجمن اولیا و مربیان", href: "/admin/programs?tab=parents-meetings", icon: Users },
       { label: "شورای دانش‌آموزی", href: "/admin/programs?tab=student-council", icon: Users },
+      { label: "انجمن اسلامی", href: "/admin/programs?tab=islamic-association", icon: Users },
+      { label: "بسیج دانش‌آموزی", href: "/admin/programs?tab=student-basij", icon: Users },
     ],
   },
   { label: "ارتباطات", items: [{ label: "پیام‌های رسیده", href: "/admin/messages", icon: MessageSquare }] },

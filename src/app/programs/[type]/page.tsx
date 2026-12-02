@@ -14,9 +14,14 @@ const labels: Record<string, string> = {
   calendar: "تقویم اجرایی",
   "parents-meetings": "انجمن اولیا و مربیان",
   "family-counseling": "آموزش خانواده",
+  "islamic-association": "انجمن اسلامی",
+  "student-basij": "بسیج دانش‌آموزی",
 };
 
+const schoolGroupTypes = new Set(["parents-meetings", "family-counseling", "islamic-association", "student-basij"]);
+
 const dayOrder = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const gradeLabel = (grade: string) => ({ "10": "دهم", "11": "یازدهم", "12": "دوازدهم" }[grade] ?? grade);
 
 function EmptyState({ text }: { text: string }) {
   return <div className="rounded-2xl bg-[#FAF8F5] px-5 py-12 text-center text-sm text-[#98A2B3]">{text}</div>;
@@ -40,7 +45,7 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
     where: { type, isActive: true },
   });
 
-  if (!program && (type === "parents-meetings" || type === "family-counseling")) {
+  if (!program && schoolGroupTypes.has(type)) {
     const title = labels[type];
     return (
       <>
@@ -68,6 +73,7 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
       where: { programId: program.id },
       include: {
         entries: {
+          include: { class: { select: { id: true, name: true, grade: true, academicYear: { select: { title: true } } } } },
           orderBy: [{ className: "asc" }, { day: "asc" }, { startTime: "asc" }],
         },
       },
@@ -78,7 +84,11 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
     } else if (!schedule.entries.length) {
       content = <EmptyState text="هنوز برنامه هفتگی توسط مدرسه ثبت نشده است." />;
     } else {
-      const classes = [...new Set(schedule.entries.map((entry) => entry.className))];
+      const classGroups = new Map<string, typeof schedule.entries>();
+      for (const entry of schedule.entries) {
+        const key = entry.classId ?? `legacy:${entry.className}`;
+        classGroups.set(key, [...(classGroups.get(key) ?? []), entry]);
+      }
 
       content = (
         <div className="space-y-6">
@@ -88,8 +98,9 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
             </div>
           )}
 
-          {classes.map((className) => {
-            const classEntries = schedule.entries.filter((entry) => entry.className === className);
+          {[...classGroups.entries()].map(([classKey, classEntries]) => {
+            const linkedClass = classEntries[0]?.class;
+            const className = linkedClass?.name ?? classEntries[0]?.className ?? "نامشخص";
             const days = [...new Set(classEntries.map((entry) => entry.day))].sort((a, b) => {
               const ai = dayOrder.indexOf(a);
               const bi = dayOrder.indexOf(b);
@@ -97,9 +108,10 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
             });
 
             return (
-              <section key={className} className="overflow-hidden rounded-2xl border border-[#DBE7C1]">
+              <section key={classKey} className="overflow-hidden rounded-2xl border border-[#DBE7C1]">
                 <div className="bg-[#F5F8EE] px-5 py-4">
                   <h2 className="text-sm font-bold text-[#194342]">کلاس {className}</h2>
+                  {linkedClass && <p className="mt-1 text-[11px] text-[#667085]">پایه {gradeLabel(linkedClass.grade)} · سال تحصیلی {linkedClass.academicYear.title}</p>}
                 </div>
                 <div className="overflow-x-auto">
                   <table className="min-w-[680px] w-full text-right text-xs">
@@ -140,7 +152,12 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
   if (type === "exams") {
     const schedule = await prisma.examSchedule.findUnique({
       where: { programId: program.id },
-      include: { entries: { orderBy: [{ date: "asc" }, { time: "asc" }] } },
+      include: {
+        entries: {
+          include: { class: { select: { name: true, grade: true, academicYear: { select: { title: true } } } } },
+          orderBy: [{ date: "asc" }, { time: "asc" }],
+        },
+      },
     });
 
     if (!schedule?.isActive) {
@@ -150,7 +167,7 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
     } else {
       content = (
         <div className="overflow-x-auto rounded-2xl border border-[#DBE7C1]">
-          <table className="min-w-[720px] w-full text-right text-xs">
+          <table className="min-w-[820px] w-full text-right text-xs">
             <thead className="bg-[#F5F8EE] text-[#667085]">
               <tr>
                 <th className="px-4 py-3 font-semibold">درس</th>
@@ -158,6 +175,7 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
                 <th className="px-4 py-3 font-semibold">ساعت</th>
                 <th className="px-4 py-3 font-semibold">پایه</th>
                 <th className="px-4 py-3 font-semibold">کلاس</th>
+                <th className="px-4 py-3 font-semibold">سال تحصیلی</th>
               </tr>
             </thead>
             <tbody>
@@ -166,8 +184,9 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
                   <td className="px-4 py-3 font-semibold text-[#1F2933]">{entry.subject}</td>
                   <td className="px-4 py-3 text-[#667085]">{entry.date}</td>
                   <td className="px-4 py-3 text-[#667085]">{entry.time || "—"}</td>
-                  <td className="px-4 py-3 text-[#667085]">{entry.grade}</td>
-                  <td className="px-4 py-3 text-[#667085]">{entry.className || "—"}</td>
+                  <td className="px-4 py-3 text-[#667085]">{gradeLabel(entry.class?.grade ?? entry.grade)}</td>
+                  <td className="px-4 py-3 text-[#667085]">{entry.class?.name ?? entry.className ?? "—"}</td>
+                  <td className="px-4 py-3 text-[#667085]">{entry.class?.academicYear.title ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -253,6 +272,10 @@ export default async function ProgramDetailPage({ params, searchParams }: { para
       </div>
     ) : null;
     content = <div className="space-y-5">{program.content && <div className="whitespace-pre-wrap rounded-2xl bg-[#FAF8F5] p-5 text-sm leading-8 text-[#475467]">{program.content}</div>}<SchoolGroupPublications programId={program.id} page={publicationPage} basePath="/programs/family-counseling" showEmpty={!legacyContent} />{legacyContent}</div>;
+  }
+
+  if (type === "islamic-association" || type === "student-basij") {
+    content = <div className="space-y-5">{program.content && <div className="whitespace-pre-wrap rounded-2xl bg-[#FAF8F5] p-5 text-sm leading-8 text-[#475467]">{program.content}</div>}<SchoolGroupPublications programId={program.id} page={publicationPage} basePath={`/programs/${type}`} /></div>;
   }
 
   return (

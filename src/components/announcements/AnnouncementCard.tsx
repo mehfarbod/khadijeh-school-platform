@@ -6,7 +6,7 @@ import {
   Pin,
 } from "lucide-react";
 
-import { toPersianNumber } from "@/lib/persian";
+import { formatGregorianDateAsJalali } from "@/lib/jalali";
 
 export interface Announcement {
   id: string;
@@ -26,9 +26,7 @@ interface AnnouncementCardProps {
 export default function AnnouncementCard({
   announcement,
 }: AnnouncementCardProps) {
-  const formattedDate = toPersianNumber(
-    new Date(announcement.createdAt).toLocaleDateString("fa-IR")
-  );
+  const formattedDate = formatGregorianDateAsJalali(announcement.createdAt);
 
   return (
     <article className="rounded-[18px] border border-[#CFE8F8] bg-[#DCEFFF] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_32px_rgba(23,50,77,0.08)] sm:p-6">

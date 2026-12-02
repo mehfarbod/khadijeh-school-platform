@@ -6,10 +6,11 @@ import DatePicker from "react-multi-date-picker";
 import persian from "react-date-object/calendars/persian";
 import persian_fa from "react-date-object/locales/persian_fa";
 import { useSearchParams } from "next/navigation";
+import { formatAcademicField, type AcademicFieldValue } from "@/lib/academic-fields";
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 
-type Tab = "weekly" | "exams" | "calendar" | "parents-meetings" | "family-counseling" | "student-council";
+type Tab = "weekly" | "exams" | "calendar" | "parents-meetings" | "family-counseling" | "student-council" | "islamic-association" | "student-basij";
 const tabs: Array<[Tab, string]> = [
   ["weekly", "برنامه هفتگی"],
   ["exams", "برنامه امتحانات"],
@@ -17,14 +18,20 @@ const tabs: Array<[Tab, string]> = [
   ["parents-meetings", "انجمن اولیا و مربیان"],
   ["family-counseling", "آموزش خانواده"],
   ["student-council", "شورای دانش‌آموزی"],
+  ["islamic-association", "انجمن اسلامی"],
+  ["student-basij", "بسیج دانش‌آموزی"],
 ];
 
-type WeeklyEntry = { className: string; day: string; startTime: string; endTime: string; subject: string; teacher: string };
-type ExamEntry = { subject: string; date: string; time: string; grade: string; className: string };
+type AcademicYearOption = { id: string; title: string; isCurrent: boolean };
+type ClassOption = { id: string; name: string; grade: string; academicField: AcademicFieldValue | null; academicYearId: string; isActive: boolean };
+type ScheduleClass = { id: string; name: string; grade: string; academicYearId: string };
+type WeeklyEntry = { id?: string; academicYearId: string; classId: string; className: string; class?: ScheduleClass | null; day: string; startTime: string; endTime: string; subject: string; teacher: string };
+type ExamEntry = { id?: string; academicYearId: string; classId: string; className: string; class?: ScheduleClass | null; subject: string; date: string; time: string; grade: string };
 type EventItem = { id: string; title: string; date: string; eventType: string; description: string; isActive: boolean };
 
-const emptyWeekly = (): WeeklyEntry => ({ className: "", day: "شنبه", startTime: "", endTime: "", subject: "", teacher: "" });
-const emptyExam = (): ExamEntry => ({ subject: "", date: "", time: "", grade: "", className: "" });
+const emptyWeekly = (): WeeklyEntry => ({ academicYearId: "", classId: "", className: "", day: "شنبه", startTime: "", endTime: "", subject: "", teacher: "" });
+const emptyExam = (): ExamEntry => ({ academicYearId: "", classId: "", className: "", subject: "", date: "", time: "", grade: "" });
+const gradeLabel = (grade: string) => ({ "10": "دهم", "11": "یازدهم", "12": "دوازدهم" }[grade] ?? grade);
 
 async function uploadImage(file: File) {
   const fd = new FormData();
@@ -69,6 +76,8 @@ export default function AdminProgramsPage() {
   const [tab, setTab] = useState<Tab>("weekly");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [academicYears, setAcademicYears] = useState<AcademicYearOption[]>([]);
+  const [classes, setClasses] = useState<ClassOption[]>([]);
   const [weeklyEntries, setWeeklyEntries] = useState<WeeklyEntry[]>([emptyWeekly()]);
   const [weeklyImage, setWeeklyImage] = useState("");
   const [weeklyActive, setWeeklyActive] = useState(true);
@@ -84,6 +93,14 @@ export default function AdminProgramsPage() {
     if (c.ok) setEvents((await c.json()).events ?? []);
   }
 
+  async function loadOptions() {
+    const response = await fetch("/api/programs/options", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "دریافت سال‌های تحصیلی و کلاس‌ها ناموفق بود.");
+    setAcademicYears(data.academicYears ?? []);
+    setClasses(data.classes ?? []);
+  }
+
   async function loadSchedules() {
     const [w, e] = await Promise.all([
       fetch("/api/programs/weekly?activeOnly=false", { cache: "no-store" }),
@@ -93,17 +110,37 @@ export default function AdminProgramsPage() {
       const d = await w.json();
       setWeeklyImage(d.schedule?.imageUrl ?? "");
       setWeeklyActive(d.schedule?.isActive ?? true);
-      if (d.schedule?.entries?.length) setWeeklyEntries(d.schedule.entries.map((x: WeeklyEntry) => ({ ...x })));
+      if (d.schedule?.entries?.length) {
+        setWeeklyEntries(d.schedule.entries.map((x: WeeklyEntry) => ({
+          ...x,
+          academicYearId: x.class?.academicYearId ?? "",
+          classId: x.classId ?? "",
+          endTime: x.endTime ?? "",
+          teacher: x.teacher ?? "",
+        })));
+      }
     }
     if (e.ok) {
       const d = await e.json();
       setExamImage(d.schedule?.imageUrl ?? "");
       setExamActive(d.schedule?.isActive ?? true);
-      if (d.schedule?.entries?.length) setExamEntries(d.schedule.entries.map((x: ExamEntry) => ({ ...x })));
+      if (d.schedule?.entries?.length) {
+        setExamEntries(d.schedule.entries.map((x: ExamEntry) => ({
+          ...x,
+          academicYearId: x.class?.academicYearId ?? "",
+          classId: x.classId ?? "",
+          className: x.className ?? "",
+          time: x.time ?? "",
+        })));
+      }
     }
   }
 
-  useEffect(() => { loadSchedules().catch(() => notify("دریافت برنامه‌ها ناموفق بود.")); loadList().catch(() => notify("دریافت اطلاعات ناموفق بود.")); }, []);
+  useEffect(() => {
+    loadOptions().catch((error) => notify(error instanceof Error ? error.message : "دریافت کلاس‌ها ناموفق بود."));
+    loadSchedules().catch(() => notify("دریافت برنامه‌ها ناموفق بود."));
+    loadList().catch(() => notify("دریافت اطلاعات ناموفق بود."));
+  }, []);
 
   useEffect(() => {
     const requested = searchParams?.get("tab");
@@ -118,8 +155,22 @@ export default function AdminProgramsPage() {
   }
 
   async function saveWeekly(e: FormEvent) {
-    e.preventDefault(); setBusy(true);
-    try { await saveJson("/api/programs/weekly", { imageUrl: weeklyImage || undefined, isActive: weeklyActive, entries: weeklyEntries.filter(x => x.className && x.startTime && x.subject) }); notify("برنامه هفتگی ذخیره شد."); }
+    e.preventDefault();
+    const entries = weeklyEntries.filter((row) => row.classId || row.startTime.trim() || row.endTime.trim() || row.subject.trim() || row.teacher.trim());
+    if (entries.some((row) => !row.academicYearId || !row.classId || !row.startTime.trim() || !row.subject.trim())) {
+      notify("برای هر ردیف برنامه، سال تحصیلی، کلاس، ساعت شروع و درس را وارد کنید.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await saveJson("/api/programs/weekly", {
+        imageUrl: weeklyImage || undefined,
+        isActive: weeklyActive,
+        entries: entries.map(({ academicYearId, classId, day, startTime, endTime, subject, teacher }) => ({ academicYearId, classId, day, startTime, endTime: endTime || undefined, subject, teacher: teacher || undefined })),
+      });
+      notify("برنامه هفتگی ذخیره شد.");
+      await loadSchedules();
+    }
     catch (e) { notify(e instanceof Error ? e.message : "خطا"); } finally { setBusy(false); }
   }
 
@@ -127,7 +178,7 @@ export default function AdminProgramsPage() {
     e.preventDefault();
 
     const entries = examEntries.filter((row) =>
-      Object.values(row).some((value) => value.trim()),
+      row.classId || row.subject.trim() || row.date.trim() || row.time.trim() || row.grade,
     );
 
     if (!entries.length) {
@@ -136,11 +187,11 @@ export default function AdminProgramsPage() {
     }
 
     const invalidIndex = entries.findIndex(
-      (row) => !row.subject.trim() || !row.date.trim() || !row.grade.trim(),
+      (row) => !row.academicYearId || !row.grade || !row.classId || !row.subject.trim() || !row.date.trim(),
     );
 
     if (invalidIndex !== -1) {
-      notify("برای هر امتحان، درس، تاریخ و پایه را وارد کنید.");
+      notify("برای هر امتحان، سال تحصیلی، پایه، کلاس، درس و تاریخ را وارد کنید.");
       return;
     }
 
@@ -149,9 +200,10 @@ export default function AdminProgramsPage() {
       await saveJson("/api/programs/exams", {
         imageUrl: examImage || undefined,
         isActive: examActive,
-        entries,
+        entries: entries.map(({ academicYearId, classId, subject, date, time, grade }) => ({ academicYearId, classId, subject, date, time: time || undefined, grade })),
       });
       notify("برنامه امتحانات ذخیره شد.");
+      await loadSchedules();
     } catch (e) {
       notify(e instanceof Error ? e.message : "خطا");
     } finally {
@@ -185,14 +237,21 @@ export default function AdminProgramsPage() {
         <h2 className="text-sm font-bold text-[#194342]">برنامه هفتگی</h2>
         <p className="mt-1 text-xs text-[#667085]">برای هر کلاس چند ردیف ثبت کنید. تصویر برنامه هم کاملاً اختیاری است.</p>
         <div className="mt-5 overflow-x-auto rounded-xl border border-[#EEEAE3]">
-          <table className="min-w-[900px] w-full text-xs">
-            <thead><tr className="bg-[#F8F6F2] text-[#475467]"><th className="p-3">کلاس</th><th>روز</th><th>شروع</th><th>پایان</th><th>درس</th><th>دبیر</th><th></th></tr></thead>
-            <tbody>{weeklyEntries.map((row, i) => <tr key={i} className="border-t border-[#EEEAE3]">
-              {(["className","day","startTime","endTime","subject","teacher"] as const).map((key) => <td key={key} className="p-2"><input value={row[key]} onChange={e => setWeeklyEntries(a => a.map((x,j) => j===i ? {...x,[key]:e.target.value}:x))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2" placeholder={key === "className" ? "۱۰۱" : key === "subject" ? "ریاضی" : key === "teacher" ? "نام دبیر" : ""} /></td>)}
-              <td className="p-2"><button type="button" onClick={() => setWeeklyEntries(a => a.filter((_,j)=>j!==i))} className="rounded-lg border px-2 py-2 text-[11px]">حذف</button></td>
-            </tr>)}</tbody>
+          <table className="min-w-[1120px] w-full text-xs">
+            <thead><tr className="bg-[#F8F6F2] text-[#475467]"><th className="p-3">سال تحصیلی</th><th>کلاس</th><th>روز</th><th>شروع</th><th>پایان</th><th>درس</th><th>دبیر</th><th></th></tr></thead>
+            <tbody>{weeklyEntries.map((row, i) => {
+              const availableClasses = classes.filter((item) => item.academicYearId === row.academicYearId && (item.isActive || item.id === row.classId));
+              return <tr key={row.id ?? i} className="border-t border-[#EEEAE3]">
+                <td className="p-2"><select value={row.academicYearId} onChange={(event) => setWeeklyEntries((items) => items.map((item, index) => index === i ? { ...item, academicYearId: event.target.value, classId: "", className: "" } : item))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2"><option value="">انتخاب سال</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.title}{year.isCurrent ? " — جاری" : ""}</option>)}</select></td>
+                <td className="p-2"><select value={row.classId} onChange={(event) => { const selected = classes.find((item) => item.id === event.target.value); setWeeklyEntries((items) => items.map((item, index) => index === i ? { ...item, classId: event.target.value, className: selected?.name ?? "" } : item)); }} disabled={!row.academicYearId} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2 disabled:bg-[#F8F6F2]"><option value="">{row.className && !row.classId ? `کلاس قدیمی: ${row.className}` : "انتخاب کلاس"}</option>{availableClasses.map((item) => <option key={item.id} value={item.id}>پایه {gradeLabel(item.grade)} — کلاس {item.name} — {formatAcademicField(item.academicField)}</option>)}</select></td>
+                {(["day","startTime","endTime","subject","teacher"] as const).map((key) => <td key={key} className="p-2"><input value={row[key]} onChange={event => setWeeklyEntries(items => items.map((item,index) => index===i ? {...item,[key]:event.target.value}:item))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2" placeholder={key === "subject" ? "ریاضی" : key === "teacher" ? "نام دبیر" : ""} /></td>)}
+                <td className="p-2"><button type="button" onClick={() => setWeeklyEntries(items => items.filter((_,index)=>index!==i))} className="rounded-lg border px-2 py-2 text-[11px]">حذف</button></td>
+              </tr>;
+            })}</tbody>
           </table>
         </div>
+        {!academicYears.length && <p className="mt-3 text-xs text-[#B54708]">ابتدا سال تحصیلی را تعریف کنید.</p>}
+        {!!academicYears.length && !classes.some((item) => item.isActive) && <p className="mt-3 text-xs text-[#B54708]">برای ثبت برنامه، ابتدا یک کلاس فعال تعریف کنید.</p>}
         <button type="button" onClick={() => setWeeklyEntries(a => [...a, emptyWeekly()])} className="mt-3 rounded-lg border border-[#E7E2DA] px-4 py-2.5 text-xs font-semibold">+ افزودن ردیف</button>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <Field label="تصویر برنامه (اختیاری)"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => handleUpload(e,setWeeklyImage)} className={input+" file:ml-3 file:rounded-md file:border-0 file:bg-[#F3F1EC] file:px-3 file:py-1.5"} />{weeklyImage && <p className="mt-2 text-[11px] text-[#667085]">تصویر انتخاب شده است.</p>}</Field>
@@ -204,26 +263,19 @@ export default function AdminProgramsPage() {
       {tab === "exams" && <form noValidate onSubmit={saveExams} className="rounded-2xl border border-[#E7E2DA] bg-white p-5 sm:p-6">
         <h2 className="text-sm font-bold text-[#194342]">برنامه امتحانات</h2>
         <div className="mt-5 overflow-x-auto rounded-xl border border-[#EEEAE3]">
-          <table className="min-w-[850px] w-full text-xs"><thead><tr className="bg-[#F8F6F2]"><th className="p-3">درس</th><th>تاریخ</th><th>ساعت</th><th>پایه</th><th>کلاس</th><th></th></tr></thead>
-          <tbody>{examEntries.map((row,i)=><tr key={i} className="border-t border-[#EEEAE3]">{(["subject","date","time","grade","className"] as const).map(key=>
-  <td key={key} className="p-2">
-    {key === "date" ? (
-      <JalaliDateField
-        value={row.date}
-        onChange={(value) =>
-          setExamEntries((a) => a.map((x, j) => j === i ? { ...x, date: value } : x))
-        }
-      />
-    ) : (
-      <input
-        value={row[key]}
-        onChange={e => setExamEntries(a => a.map((x,j) => j===i ? {...x,[key]:e.target.value}:x))}
-        className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2"
-        placeholder={key==="grade"?"دهم":""}
-      />
-    )}
-  </td>
-)}<td className="p-2"><button type="button" onClick={()=>setExamEntries(a=>a.filter((_,j)=>j!==i))} className="rounded-lg border px-2 py-2 text-[11px]">حذف</button></td></tr>)}</tbody></table>
+          <table className="min-w-[1120px] w-full text-xs"><thead><tr className="bg-[#F8F6F2]"><th className="p-3">سال تحصیلی</th><th>پایه</th><th>کلاس</th><th>درس</th><th>تاریخ</th><th>ساعت</th><th></th></tr></thead>
+          <tbody>{examEntries.map((row,i) => {
+            const availableClasses = classes.filter((item) => item.academicYearId === row.academicYearId && item.grade === row.grade && (item.isActive || item.id === row.classId));
+            return <tr key={row.id ?? i} className="border-t border-[#EEEAE3]">
+              <td className="p-2"><select value={row.academicYearId} onChange={(event) => setExamEntries((items) => items.map((item,index) => index===i ? {...item,academicYearId:event.target.value,classId:"",className:""}:item))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2"><option value="">انتخاب سال</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.title}{year.isCurrent ? " — جاری" : ""}</option>)}</select></td>
+              <td className="p-2"><select value={row.grade} onChange={(event) => setExamEntries((items) => items.map((item,index) => index===i ? {...item,grade:event.target.value,classId:"",className:""}:item))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2"><option value="">انتخاب پایه</option><option value="10">دهم</option><option value="11">یازدهم</option><option value="12">دوازدهم</option></select></td>
+              <td className="p-2"><select value={row.classId} onChange={(event) => { const selected = classes.find((item) => item.id === event.target.value); setExamEntries((items) => items.map((item,index) => index===i ? {...item,classId:event.target.value,className:selected?.name ?? ""}:item)); }} disabled={!row.academicYearId || !row.grade} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2 disabled:bg-[#F8F6F2]"><option value="">{row.className && !row.classId ? `کلاس قدیمی: ${row.className}` : "انتخاب کلاس"}</option>{availableClasses.map((item) => <option key={item.id} value={item.id}>کلاس {item.name} — {formatAcademicField(item.academicField)}</option>)}</select></td>
+              <td className="p-2"><input value={row.subject} onChange={(event) => setExamEntries((items) => items.map((item,index) => index===i ? {...item,subject:event.target.value}:item))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2" /></td>
+              <td className="p-2"><JalaliDateField value={row.date} onChange={(value) => setExamEntries((items) => items.map((item,index) => index===i ? {...item,date:value}:item))} /></td>
+              <td className="p-2"><input value={row.time} onChange={(event) => setExamEntries((items) => items.map((item,index) => index===i ? {...item,time:event.target.value}:item))} className="w-full rounded-lg border border-[#E7E2DA] px-2.5 py-2" /></td>
+              <td className="p-2"><button type="button" onClick={()=>setExamEntries(items=>items.filter((_,index)=>index!==i))} className="rounded-lg border px-2 py-2 text-[11px]">حذف</button></td>
+            </tr>;
+          })}</tbody></table>
         </div>
         <button type="button" onClick={()=>setExamEntries(a=>[...a,emptyExam()])} className="mt-3 rounded-lg border border-[#E7E2DA] px-4 py-2.5 text-xs font-semibold">+ افزودن امتحان</button>
         <div className="mt-5"><Field label="تصویر برنامه امتحانات (اختیاری)"><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>handleUpload(e,setExamImage)} className={input+" file:ml-3 file:rounded-md file:border-0 file:bg-[#F3F1EC] file:px-3 file:py-1.5"}/></Field></div>
@@ -235,6 +287,8 @@ export default function AdminProgramsPage() {
       {tab === "parents-meetings" && <SchoolGroupPublicationsManager groupType="parents-meetings" label="انجمن اولیا و مربیان" />}
       {tab === "family-counseling" && <SchoolGroupPublicationsManager groupType="family-counseling" label="آموزش خانواده" />}
       {tab === "student-council" && <SchoolGroupPublicationsManager groupType="student-council" label="شورای دانش‌آموزی" />}
+      {tab === "islamic-association" && <SchoolGroupPublicationsManager groupType="islamic-association" label="انجمن اسلامی" />}
+      {tab === "student-basij" && <SchoolGroupPublicationsManager groupType="student-basij" label="بسیج دانش‌آموزی" />}
       </div>
     </AdminLayout>
   );

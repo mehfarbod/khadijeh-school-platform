@@ -6,7 +6,7 @@ import { requirePermission, requireRole } from "@/lib/auth/authorization";
 export async function GET(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
-    if (session.user.role !== "TEACHER") await requirePermission("grades.view");
+    await requirePermission("grades.view");
     const params = new URL(request.url).searchParams;
     const academicYearId = params.get("academicYearId") || undefined;
     const classId = params.get("classId") || undefined;

@@ -35,7 +35,7 @@ export function jalaliToGregorianDate(value: string) {
   return `${gy}-${pad(gm)}-${pad(gd)}`;
 }
 
-export function gregorianToJalaliDate(value: string) {
+export function gregorianToJalaliDate(value: string | Date) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
 
@@ -48,9 +48,9 @@ export function gregorianToJalaliDate(value: string) {
   return `${jy}/${pad(jm)}/${pad(jd)}`;
 }
 
-export function formatGregorianDateAsJalali(value: string) {
+export function formatGregorianDateAsJalali(value: string | Date) {
   const date = gregorianToJalaliDate(value);
-  return date ? toPersianDigits(date) : value;
+  return date ? toPersianDigits(date) : typeof value === "string" ? value : "";
 }
 
 export function toPersianDigits(value: string) {

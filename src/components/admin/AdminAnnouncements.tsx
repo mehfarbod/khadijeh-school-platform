@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { gregorianToJalaliDate, jalaliToGregorianDate, toPersianDigits } from "@/lib/jalali";
+import JalaliDatePicker from "@/components/ui/JalaliDatePicker";
 
 interface Announcement {
   id: string;
@@ -266,6 +267,10 @@ export default function AdminAnnouncements() {
                 </th>
 
                 <th className="px-4 py-3 text-right font-medium text-muted-foreground">
+                  تاریخ ثبت
+                </th>
+
+                <th className="px-4 py-3 text-right font-medium text-muted-foreground">
                   سنجاق
                 </th>
 
@@ -290,7 +295,7 @@ export default function AdminAnnouncements() {
                     key={i}
                     className="border-b border-border/30"
                   >
-                    {Array.from({ length: 6 }).map(
+                    {Array.from({ length: 7 }).map(
                       (_, j) => (
                         <td
                           key={j}
@@ -305,7 +310,7 @@ export default function AdminAnnouncements() {
               ) : filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-12 text-center text-sm text-muted-foreground"
                   >
                     موردی یافت نشد.
@@ -325,6 +330,10 @@ export default function AdminAnnouncements() {
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
                         {item.category}
                       </span>
+                    </td>
+
+                    <td className="px-4 py-3 text-xs text-muted-foreground">
+                      {toPersianDigits(gregorianToJalaliDate(item.createdAt))}
                     </td>
 
                     <td className="px-4 py-3">
@@ -426,7 +435,7 @@ export default function AdminAnnouncements() {
               />
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label className="text-xs">
                   دسته‌بندی
@@ -444,8 +453,9 @@ export default function AdminAnnouncements() {
                 />
               </div>
 
-              <div className="flex items-center gap-2 mt-6">
-                <input
+              <label className="rounded-lg border border-border/60 p-3 text-sm">
+                <span className="flex items-center gap-2 font-medium">
+                  <input
                   type="checkbox"
                   checked={form.isPinned}
                   onChange={(e) =>
@@ -454,52 +464,56 @@ export default function AdminAnnouncements() {
                       isPinned: e.target.checked,
                     })
                   }
-                  className="h-4 w-4"
+                    className="h-4 w-4"
                 />
+                  سنجاق‌کردن اطلاعیه
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">این اطلاعیه در فهرست‌های عمومی پیش از سایر اطلاعیه‌ها نمایش داده می‌شود.</span>
+              </label>
 
-                <Label className="text-xs">
-                  سنجاق شده
-                </Label>
-              </div>
-
-              <label className="mt-6 flex items-center gap-2 text-sm">
-                <input
+              <label className="rounded-lg border border-border/60 p-3 text-sm">
+                <span className="flex items-center gap-2 font-medium">
+                  <input
                   type="checkbox"
                   checked={form.isTicker}
                   onChange={(e) =>
                     setForm({ ...form, isTicker: e.target.checked })
                   }
-                  className="h-4 w-4"
+                    className="h-4 w-4"
                 />
-                نمایش در نوار اطلاعیه‌های مهم
+                  نمایش در نوار اطلاعیه‌های مهم
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">عنوان اطلاعیه در نوار متحرک بالای صفحهٔ اصلی نمایش داده می‌شود.</span>
               </label>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label className="text-xs">تاریخ انقضا</Label>
-                <Input
+                <div className="mt-1">
+                  <JalaliDatePicker
                   value={form.expiresAt}
-                  onChange={(e) =>
-                    setForm({ ...form, expiresAt: e.target.value.replace(/[^0-9۰-۹/]/g, "") })
-                  }
-                  placeholder={toPersianDigits("1405/07/15")}
-                  className="mt-1"
-                  dir="ltr"
-                />
-                <p className="mt-1 text-[11px] text-muted-foreground">مثال: ۱۴۰۵/۰۷/۱۵ — خالی = بدون انقضا</p>
+                    onChange={(value) => setForm({ ...form, expiresAt: value })}
+                    placeholder={toPersianDigits("1405/07/15")}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground">برای تعیین پایان نمایش اطلاعیه؛ خالی = بدون انقضا.</p>
               </div>
 
-              <label className="mt-6 flex items-center gap-2 text-sm">
-                <input
+              <label className="rounded-lg border border-border/60 p-3 text-sm sm:mt-5">
+                <span className="flex items-center gap-2 font-medium">
+                  <input
                   type="checkbox"
                   checked={form.isActive}
                   onChange={(e) =>
                     setForm({ ...form, isActive: e.target.checked })
                   }
-                  className="h-4 w-4"
+                    className="h-4 w-4"
                 />
-                نمایش اطلاعیه در سایت
+                  نمایش اطلاعیه در سایت
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">با غیرفعال‌کردن، اطلاعیه در بخش‌های عمومی سایت نشان داده نمی‌شود.</span>
               </label>
             </div>
           </div>

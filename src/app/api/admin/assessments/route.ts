@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/auth/authorization";
+import { requirePermission, requireRole } from "@/lib/auth/authorization";
 import { assertTeacherCanAccessStudent, getTeacherClassIds, getTeacherSubjectScopes } from "@/lib/auth/teacher-access";
 
 const assessmentSchema = z.object({
@@ -13,6 +13,7 @@ const assessmentSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.view");
     const params = new URL(request.url).searchParams;
     const studentId = params.get("studentId") || undefined;
     const academicYearId = params.get("academicYearId") || undefined;
@@ -60,6 +61,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.manage");
     const parsed = assessmentSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: "اطلاعات ارزیابی معتبر نیست." }, { status: 400 });
     const data = parsed.data;
@@ -83,6 +85,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
+    await requirePermission("grades.manage");
     const id = new URL(request.url).searchParams.get("id");
     if (!id) return NextResponse.json({ error: "شناسه ارزیابی الزامی است." }, { status: 400 });
     const existing = await prisma.studentAssessment.findUnique({ where: { id }, select: { id: true, studentId: true, academicYearId: true, subject: true } });

@@ -9,6 +9,7 @@ type Settings = {
   email: string | null;
   address: string | null;
   eitaaUrl: string | null;
+  shadUrl: string | null;
   baleUrl: string | null;
   skyroomUrl: string | null;
 };
@@ -20,12 +21,14 @@ const fallback: Settings = {
   email: "info@khadijeh-school.ir",
   address: "تهران، خیابان آموزش، کوچه مدرسه",
   eitaaUrl: null,
+  shadUrl: null,
   baleUrl: null,
   skyroomUrl: null,
 };
 
 const socialLogoSrc: Record<string, string> = {
   "ایتا": "https://raw.githubusercontent.com/aasaam/brand-icons/master/svg/ir_eitaa.svg",
+  "شاد": "https://static.cdnlogo.com/logos/n/47/n-a.svg",
   "بله": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/bale.svg",
 };
 
@@ -39,6 +42,7 @@ export default async function Footer() {
       email: true,
       address: true,
       eitaaUrl: true,
+      shadUrl: true,
       baleUrl: true,
       skyroomUrl: true,
     },
@@ -52,12 +56,14 @@ export default async function Footer() {
     email: settings?.email ?? fallback.email,
     address: settings?.address ?? fallback.address,
     eitaaUrl: settings?.eitaaUrl ?? fallback.eitaaUrl,
+    shadUrl: settings?.shadUrl ?? fallback.shadUrl,
     baleUrl: settings?.baleUrl ?? fallback.baleUrl,
     skyroomUrl: settings?.skyroomUrl ?? fallback.skyroomUrl,
   };
 
   const socials = [
     ["ایتا", currentSettings.eitaaUrl],
+    ["شاد", currentSettings.shadUrl],
     ["بله", currentSettings.baleUrl],
     ["اسکای‌روم", currentSettings.skyroomUrl],
   ].filter(([, url]) => Boolean(url)) as [string, string][];

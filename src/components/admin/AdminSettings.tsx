@@ -32,6 +32,7 @@ type Settings = {
   mapUrl: string | null;
   namAddressUrl: string | null;
   eitaaUrl: string | null;
+  shadUrl: string | null;
   baleUrl: string | null;
   skyroomUrl: string | null;
   schoolStatusEnabled: boolean;
@@ -71,6 +72,7 @@ const initial: Settings = {
   mapUrl: null,
   namAddressUrl: null,
   eitaaUrl: null,
+  shadUrl: null,
   baleUrl: null,
   skyroomUrl: null,
   schoolStatusEnabled: false,
@@ -209,8 +211,9 @@ export default function AdminSettings() {
 
         <section className="rounded-xl border bg-card p-5">
           <h2 className="font-semibold">شبکه‌های اجتماعی</h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-3">
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
             <Field label="ایتا" value={form.eitaaUrl ?? ""} onChange={(v) => update("eitaaUrl", v)} />
+            <Field label="شاد" value={form.shadUrl ?? ""} onChange={(v) => update("shadUrl", v)} />
             <Field label="بله" value={form.baleUrl ?? ""} onChange={(v) => update("baleUrl", v)} />
             <Field label="اسکای‌روم" value={form.skyroomUrl ?? ""} onChange={(v) => update("skyroomUrl", v)} />
           </div>

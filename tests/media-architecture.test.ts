@@ -18,6 +18,7 @@ import {
   MediaStorageError,
   promotePendingImage,
   readStoredImage,
+  readFormDataWithinLimit,
   requestExceedsImageLimit,
   resolveUploadRoot,
   rollbackPromotedImage,
@@ -151,4 +152,25 @@ test("media routes retain authorization boundaries and do not delete image files
   assert.doesNotMatch(galleryItem, /unlink|rm\(/);
   assert.doesNotMatch(videoRoute, /formData|writeFile|arrayBuffer|500 \* 1024/);
   assert.match(videoRoute, /parseAparatVideoUrl/);
+});
+
+
+test("multipart uploads enforce the request cap even when Content-Length is absent", async () => {
+  const oversizedRequest = new Request("http://local/upload", {
+    method: "POST",
+    headers: { "content-type": "multipart/form-data; boundary=test-boundary" },
+    body: new Blob([new Uint8Array(MAX_IMAGE_REQUEST_SIZE + 1)]),
+  });
+
+  assert.equal(oversizedRequest.headers.get("content-length"), null);
+  await assert.rejects(
+    readFormDataWithinLimit(oversizedRequest),
+    (error: unknown) => error instanceof MediaStorageError && error.code === "IMAGE_REQUEST_TOO_LARGE",
+  );
+
+  const form = new FormData();
+  form.set("file", new File([Uint8Array.from([0xff, 0xd8, 0xff])], "photo.jpg", { type: "image/jpeg" }));
+  const validRequest = new Request("http://local/upload", { method: "POST", body: form });
+  const parsed = await readFormDataWithinLimit(validRequest);
+  assert.equal((parsed.get("file") as File).name, "photo.jpg");
 });

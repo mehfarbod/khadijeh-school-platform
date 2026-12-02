@@ -8,12 +8,28 @@ test("public header uses the approved direct links and grouped navigation", () =
   const header = read("src/components/layout/Header.tsx");
 
   assert.match(header, /label="آموزش"/);
-  assert.match(header, /label="گروه‌های مدرسه"/);
+  assert.match(header, /label="گروه‌های دانش‌آموزی"/);
+  assert.match(header, /label="اولیا"/);
   assert.match(header, /label="افتخارات"/);
   assert.match(header, /href="\/gallery"/);
   assert.match(header, /href: "\/videos"/);
   assert.doesNotMatch(header, /const videoLinks/);
   assert.doesNotMatch(header, /const galleryLinks/);
+});
+
+test("all five school sections are available through the shared programs workflow", () => {
+  const header = read("src/components/layout/Header.tsx");
+  const route = read("src/app/api/programs/route.ts");
+  const adminPage = read("src/app/admin/programs/page.tsx");
+  const publicPage = read("src/app/programs/[type]/page.tsx");
+  for (const type of ["student-council", "islamic-association", "student-basij", "family-counseling", "parents-meetings"]) {
+    assert.match(route, new RegExp(`"${type}"`));
+    assert.match(adminPage, new RegExp(`groupType="${type}"`));
+  }
+  assert.match(header, /studentGroupLinks/);
+  assert.match(header, /parentLinks/);
+  assert.match(publicPage, /islamic-association/);
+  assert.match(publicPage, /student-basij/);
 });
 
 test("admin sidebar keeps the requested groups and standalone subjects page", () => {

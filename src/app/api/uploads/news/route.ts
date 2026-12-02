@@ -6,7 +6,7 @@ import {
 } from "@/lib/auth/authorization";
 import {
   mediaErrorResponse,
-  requestExceedsImageLimit,
+  readFormDataWithinLimit,
   storeImage,
 } from "@/lib/media/image-storage";
 
@@ -26,14 +26,7 @@ async function requireNewsImagePermission() {
 export async function POST(request: NextRequest) {
   try {
     await requireNewsImagePermission();
-    if (requestExceedsImageLimit(request)) {
-      return NextResponse.json(
-        { error: "حجم درخواست بیش از حد مجاز است." },
-        { status: 413 },
-      );
-    }
-
-    const formData = await request.formData();
+    const formData = await readFormDataWithinLimit(request);
     const file = formData.get("file");
     if (!(file instanceof File)) {
       return NextResponse.json(

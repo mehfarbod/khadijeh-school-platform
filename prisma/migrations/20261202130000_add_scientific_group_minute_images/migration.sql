@@ -1,0 +1,3 @@
+ALTER TABLE "ScientificGroupMinute"
+ALTER COLUMN "content" DROP NOT NULL,
+ADD COLUMN "imageUrls" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

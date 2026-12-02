@@ -107,6 +107,7 @@ export default function AdminStaff() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
   const [form, setForm] = useState<StaffForm>(emptyForm);
   const [search, setSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -320,7 +321,7 @@ export default function AdminStaff() {
                 {!staff ? Array.from({ length: 5 }).map((_, index) => <tr key={index} className="border-b border-border/30">{Array.from({ length: 7 }).map((__, columnIndex) => <td key={columnIndex} className="px-5 py-4"><div className="h-4 animate-pulse rounded bg-muted" /></td>)}</tr>)
                 : filtered.length === 0 ? <tr><td colSpan={7} className="px-5 py-16 text-center text-sm text-muted-foreground">موردی برای نمایش پیدا نشد.</td></tr>
                 : filtered.map((member) => <tr key={member.id} className="border-b border-border/30 last:border-0 hover:bg-muted/20">
-                  <td className="px-5 py-4"><div className="flex items-center gap-3"><SchoolEntityAvatar variant="staff" entityId={member.id} alt={`تصویر ${member.firstName} ${member.lastName}`} className="h-9 w-9" /><span className="font-medium">{member.firstName} {member.lastName}</span></div></td>
+                  <td className="px-5 py-4"><button type="button" onClick={() => setSelectedStaff(member)} className="flex items-center gap-3 rounded-lg text-right transition-colors hover:text-[#194342] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><SchoolEntityAvatar variant="staff" entityId={member.id} alt={`تصویر ${member.firstName} ${member.lastName}`} className="h-9 w-9" /><span className="font-medium underline-offset-4 hover:underline">{member.firstName} {member.lastName}</span></button></td>
                   <td className="px-5 py-4">{formatStaffPosition(member.position)}</td>
                   <td className="px-5 py-4"><span className="rounded-full bg-[#F1F5E8] px-2.5 py-1 text-xs text-[#194342]">{member.category}</span></td>
                   <td className="px-5 py-4">{member.subject || "—"}</td>
@@ -333,6 +334,24 @@ export default function AdminStaff() {
           </div>
         </div>
       </div>
+
+      <Dialog open={!!selectedStaff} onOpenChange={(open) => !open && setSelectedStaff(null)}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto" dir="rtl">
+          <DialogHeader><DialogTitle>جزئیات عضو کادر</DialogTitle></DialogHeader>
+          {selectedStaff && <div className="grid gap-5 py-2 text-sm sm:grid-cols-2">
+            <div className="sm:col-span-2 flex items-center gap-3"><SchoolEntityAvatar variant="staff" entityId={selectedStaff.id} alt={`تصویر ${selectedStaff.firstName} ${selectedStaff.lastName}`} className="h-12 w-12" /><div><p className="font-medium">{selectedStaff.firstName} {selectedStaff.lastName}</p><p className="mt-1 text-xs text-muted-foreground">{formatStaffPosition(selectedStaff.position)}</p></div></div>
+            <Detail label="دسته‌بندی" value={selectedStaff.category} />
+            <Detail label="درس" value={selectedStaff.subject} />
+            <Detail label="تحصیلات" value={selectedStaff.education} />
+            <Detail label="تاریخ تولد" value={selectedStaff.birthDate ? gregorianToJalali(selectedStaff.birthDate) : null} />
+            <Detail label="شماره تلفن همراه" value={selectedStaff.phone} />
+            <Detail label="ایمیل" value={selectedStaff.email} />
+            <Detail label="وضعیت" value={selectedStaff.isActive ? "فعال" : "غیرفعال"} />
+            <Detail label="شرح سوابق" value={selectedStaff.bio} className="sm:col-span-2" multiline />
+          </div>}
+          <DialogFooter><Button variant="outline" onClick={() => setSelectedStaff(null)}>بستن</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto" dir="rtl">
@@ -392,4 +411,8 @@ export default function AdminStaff() {
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}><AlertDialogContent dir="rtl"><AlertDialogHeader><AlertDialogTitle>حذف عضو کادر</AlertDialogTitle><AlertDialogDescription>با حذف این عضو، اطلاعات او از کادر مدرسه حذف می‌شود. این عملیات قابل بازگشت نیست.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>انصراف</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive text-white">حذف</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </AdminLayout>
   );
+}
+
+function Detail({ label, value, className = "", multiline = false }: { label: string; value: string | null; className?: string; multiline?: boolean }) {
+  return <div className={className}><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 ${multiline ? "whitespace-pre-wrap leading-7" : ""}`}>{value || "—"}</p></div>;
 }

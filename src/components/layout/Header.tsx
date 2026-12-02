@@ -36,10 +36,15 @@ const programLinks = [
   },
 ];
 
-const schoolGroupLinks = [
+const studentGroupLinks = [
+  { label: "شورای دانش‌آموزی", href: "/programs/student-council" },
+  { label: "انجمن اسلامی", href: "/programs/islamic-association" },
+  { label: "بسیج دانش‌آموزی", href: "/programs/student-basij" },
+];
+
+const parentLinks = [
   { label: "آموزش خانواده", href: "/programs/family-counseling" },
   { label: "انجمن اولیا و مربیان", href: "/programs/parents-meetings" },
-  { label: "شورای دانش‌آموزی", href: "/programs/student-council" },
 ];
 
 const courseLinks = [
@@ -460,9 +465,17 @@ function HeaderContent() {
           />
 
           <DesktopDropdown
-            label="گروه‌های مدرسه"
+            label="گروه‌های دانش‌آموزی"
+            href="/programs/student-council"
+            links={studentGroupLinks}
+            pathname={currentPathname}
+            searchParams={currentSearchParams}
+          />
+
+          <DesktopDropdown
+            label="اولیا"
             href="/programs/family-counseling"
-            links={schoolGroupLinks}
+            links={parentLinks}
             pathname={currentPathname}
             searchParams={currentSearchParams}
           />
@@ -700,9 +713,20 @@ function HeaderContent() {
             />
 
             <MobileDropdown
-              label="گروه‌های مدرسه"
+              label="گروه‌های دانش‌آموزی"
+              href="/programs/student-council"
+              links={studentGroupLinks}
+              pathname={currentPathname}
+              searchParams={currentSearchParams}
+              openDropdown={openDropdown}
+              setOpenDropdown={setOpenDropdown}
+              setMobileMenuOpen={setMobileMenuOpen}
+            />
+
+            <MobileDropdown
+              label="اولیا"
               href="/programs/family-counseling"
-              links={schoolGroupLinks}
+              links={parentLinks}
               pathname={currentPathname}
               searchParams={currentSearchParams}
               openDropdown={openDropdown}

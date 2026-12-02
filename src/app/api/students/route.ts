@@ -60,7 +60,7 @@ async function resolveEnrollmentClass(data: z.infer<typeof studentSchema>) {
 export async function GET(request: NextRequest) {
   try {
     const session = await requireRole(["SUPER_ADMIN", "SCHOOL_ADMIN", "TEACHER"]);
-    if (session.user.role !== "TEACHER") await requirePermission("students.view");
+    await requirePermission("students.view");
 
     const { searchParams } = new URL(request.url);
     const academicYearId = searchParams.get("academicYearId");
