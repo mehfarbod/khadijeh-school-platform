@@ -17,15 +17,18 @@ test("grade and assessment APIs enforce effective view and manage permissions", 
 
 test("teacher student listing uses an allowlisted response projection", () => {
   const source = read("src/app/api/students/route.ts");
-  const projectionStart = source.indexOf('const students = session.user.role === "TEACHER"');
-  const projectionEnd = source.indexOf(': await prisma.student.findMany', projectionStart);
+  const projectionStart = source.indexOf('if (session.user.role === "TEACHER")');
+  const projectionEnd = source.indexOf("return NextResponse.json(students);", projectionStart);
   const teacherProjection = source.slice(projectionStart, projectionEnd);
 
   assert.notEqual(projectionStart, -1, "teacher query must use its own select projection");
-  assert.notEqual(projectionEnd, -1, "admin query must follow the teacher projection");
+  assert.notEqual(projectionEnd, -1, "teacher query must return before the admin query");
   assert.match(teacherProjection, /select:\s*\{[\s\S]*?firstName:\s*true[\s\S]*?lastName:\s*true/);
+  assert.match(teacherProjection, /enrollments:\s*\{[\s\S]*?select:\s*\{/);
+  assert.match(teacherProjection, /academicYear:\s*\{\s*select:/);
+  assert.match(teacherProjection, /class:\s*\{\s*select:/);
   const projectionCode = teacherProjection.replace(/\/\/.*$/gm, "");
-  assert.doesNotMatch(projectionCode, /nationalId|fatherMobile|motherMobile|address|fatherNationalId|motherNationalId/);
+  assert.doesNotMatch(projectionCode, /nationalId|fatherMobile|motherMobile|address|fatherNationalId|motherNationalId|\binclude\b/);
   assert.match(source, /await requirePermission\("students\.view"\)/);
 });
 

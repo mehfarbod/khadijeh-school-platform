@@ -95,7 +95,19 @@ export async function GET(request: NextRequest) {
           isActive: true,
           enrollments: {
             where: enrollmentWhere,
-            include: { academicYear: true, class: true },
+            select: {
+              id: true,
+              academicYearId: true,
+              grade: true,
+              className: true,
+              classId: true,
+              academicYear: {
+                select: { id: true, title: true, isCurrent: true },
+              },
+              class: {
+                select: { id: true, name: true, grade: true, academicField: true },
+              },
+            },
             orderBy: { academicYear: { title: "desc" } },
           },
         },
